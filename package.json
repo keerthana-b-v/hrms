@@ -1,0 +1,13 @@
+{
+  "name": "login-working",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:frontend": "cd apps/frontend && npm test",
+    "test:backend": "cd apps/backend && venv\\Scripts\\python -m pytest tests",
+    "test:e2e": "npx playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

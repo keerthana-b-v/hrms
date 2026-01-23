@@ -1,0 +1,175 @@
+/* ==============================
+   PAGE WRAPPER (Inside Dashboard)
+============================== */
+.registration-wrapper {
+  padding: 0 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.registration-header-bar {
+  margin-bottom: 20px;
+}
+
+.registration-header-bar h2 {
+  color: #006c8b; /* Corporate Blue */
+  margin-bottom: 5px;
+}
+
+.registration-header-bar p {
+  color: #666;
+  font-size: 14px;
+}
+
+/* ==============================
+   MAIN CARD CONTAINER
+============================== */
+.registration-container {
+  display: flex;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  overflow: hidden; /* Keeps child elements inside rounded corners */
+  min-height: 600px;
+  border: 1px solid #e0e0e0;
+}
+
+/* ==============================
+   RIGHT SIDE: CONTENT AREA
+============================== */
+.registration-content {
+  flex: 1;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.registration-card {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==============================
+   FORMS & INPUTS
+============================== */
+.registration-card h2 {
+  /* Step Title inside the form */
+  color: #333;
+  margin-bottom: 25px;
+  border-bottom: 2px solid #ffc107; /* Yellow Accent */
+  padding-bottom: 10px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #444;
+  font-size: 14px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 15px;
+  transition: 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: #006c8b;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 108, 139, 0.1);
+}
+
+/* ==============================
+   FOOTER (BUTTONS)
+============================== */
+.registration-footer {
+  margin-top: auto; /* Pushes buttons to the bottom */
+  padding-top: 30px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.btn {
+  padding: 12px 28px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.btn-primary {
+  background-color: #006c8b; /* Corporate Blue */
+  color: white;
+  flex: 1;
+  max-width: 200px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: #055a74;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 108, 139, 0.2);
+}
+
+.btn-primary:disabled {
+  background-color: #a0cce0;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #e2e8f0;
+  color: #333;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==============================
+   RESPONSIVE DESIGN
+============================== */
+@media (max-width: 768px) {
+  .registration-container {
+    flex-direction: column;
+  }
+  
+  /* If you have a sidebar component inside RegistrationStepper, 
+     make sure it handles mobile properly */
+  
+  .registration-content {
+    padding: 20px;
+  }
+
+  .registration-footer {
+    flex-direction: column-reverse;
+  }
+  
+  .btn-primary, .btn-secondary {
+    max-width: 100%;
+    width: 100%;
+  }
+}

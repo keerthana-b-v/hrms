@@ -1,0 +1,47 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Poppins", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: #f5f6fa;
+  color: #333;
+}
+
+.attendance-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f6fa;
+}
+
+.attendance-content {
+  flex: 1;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 30px 20px;
+}
+
+/* Desktop */
+@media (min-width: 1024px) {
+  .attendance-content {
+    padding: 40px 30px;
+  }
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+  .attendance-content {
+    padding: 20px 15px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .attendance-content {
+    padding: 15px 10px;
+  }
+}

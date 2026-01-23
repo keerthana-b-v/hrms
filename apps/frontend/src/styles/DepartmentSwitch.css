@@ -1,0 +1,32 @@
+.department-switch {
+  background: var(--white);
+  padding: 15px 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.department-switch label {
+  color: var(--primary-blue);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.department-switch select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--white);
+  color: var(--dark-gray);
+  cursor: pointer;
+  min-width: 200px;
+}
+
+.department-switch select:focus {
+  outline: none;
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1);
+}

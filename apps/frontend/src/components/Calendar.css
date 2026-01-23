@@ -1,0 +1,131 @@
+/* ---------------- Calendar Wrapper ---------------- */
+.new-calendar-container {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+  box-shadow: 0px 6px 12px rgba(0,0,0,0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+/* ---------------- Header ---------------- */
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.calendar-header h3 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.nav-btn {
+  background: #ffffff;
+  border: solid 1px #dcdcdc;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s ease;
+  font-size: 16px;
+}
+
+.nav-btn:hover {
+  background: #005eff;
+  color: white;
+  transform: scale(1.05);
+}
+
+/* ---------------- Days Row ---------------- */
+.calendar-days-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-day-name {
+  padding: 8px;
+  color: #666;
+}
+
+/* ---------------- Grid ---------------- */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.calendar-date {
+  padding: 10px 0;
+  text-align: center;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.25s;
+  font-size: 15px;
+  color: #444;
+}
+
+.calendar-date:hover {
+  background: rgba(0, 94, 255, 0.08);
+  transform: scale(1.09);
+}
+
+/* Highlight Today */
+.today {
+  background: #005eff;
+  color: white;
+  font-weight: bold;
+  transform: scale(1.15);
+}
+
+/* ---------------- Legend ---------------- */
+.calendar-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.legend {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 4px;
+}
+
+.holiday {
+  background: #ff4d4d;
+}
+
+.leave {
+  background: #3ba7ff;
+}
+.holiday-date {
+  background: rgba(255, 87, 87, 0.15);
+  border: 2px solid #ff4d4d;
+  color: #d90429;
+  font-weight: bold;
+  border-radius: 6px;
+}
+
+.leave-date {
+  background: rgba(66, 133, 244, 0.15);
+  border: 2px solid #4285F4;
+  color: #0b57d0;
+  font-weight: bold;
+  border-radius: 6px;
+}
+
+.legend {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  margin-right: 6px;
+}
+
+.legend.holiday { background: #ff4d4d; }
+.legend.leave { background: #4285F4; }

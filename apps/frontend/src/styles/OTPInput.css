@@ -1,0 +1,23 @@
+.otp-input-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.otp-input {
+  width: 100%;
+  padding: 15px;
+  font-size: 24px;
+  text-align: center;
+  letter-spacing: 10px;
+  border: 2px solid var(--border-color);
+  border-radius: 4px;
+  font-weight: bold;
+  font-family: monospace;
+}
+
+.otp-input:focus {
+  outline: none;
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.1);
+}
