@@ -1,0 +1,211 @@
+/* Admin Reports Styles */
+
+.admin-reports-container {
+    padding: 0;
+}
+
+.reports-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 24px;
+    margin-bottom: 24px;
+}
+
+.reports-stat-card {
+    background: #fff;
+    padding: 24px;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.reports-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.stat-icon-wrapper {
+    padding: 12px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.stat-icon-wrapper.terminal {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.stat-icon-wrapper.export {
+    background: #f0fdf4;
+    color: #10b981;
+}
+
+.stat-content .stat-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.stat-content .stat-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.logs-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+}
+
+.log-console-card {
+    background: #0f172a;
+    border-radius: 16px;
+    padding: 24px;
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.85rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    border: 1px solid #1e293b;
+    overflow: hidden;
+}
+
+.console-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 12px;
+}
+
+.console-title {
+    color: #e2e8f0;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.window-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.control-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.control-dot.red {
+    background: #ef4444;
+}
+
+.control-dot.yellow {
+    background: #f59e0b;
+}
+
+.control-dot.green {
+    background: #10b981;
+}
+
+.console-body {
+    max-height: 500px;
+    overflow-y: auto;
+    overflow-x: auto;
+    white-space: pre;
+    padding-right: 10px;
+}
+
+/* Custom Scrollbar for Console */
+.console-body::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.console-body::-webkit-scrollbar-track {
+    background: #1e293b;
+    border-radius: 4px;
+}
+
+.console-body::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 4px;
+}
+
+.console-body::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+.log-entry {
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+    padding-bottom: 8px;
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.log-time {
+    color: #10b981;
+    margin-right: 8px;
+}
+
+.log-method {
+    color: #38bdf8;
+    font-weight: bold;
+    margin-right: 8px;
+}
+
+.log-endpoint {
+    color: #e2e8f0;
+    margin-right: 8px;
+}
+
+.log-status {
+    font-weight: bold;
+    margin-right: 8px;
+}
+
+.log-status.success {
+    color: #4ade80;
+}
+
+.log-status.error {
+    color: #f87171;
+}
+
+.log-ip {
+    color: #64748b;
+}
+
+.loading-state,
+.error-state,
+.empty-state {
+    text-align: center;
+    padding: 40px;
+    color: #94a3b8;
+    font-style: italic;
+}
+
+.error-state {
+    color: #ef4444;
+}

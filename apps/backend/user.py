@@ -37,7 +37,7 @@ def token_required(f):
 def get_users(current_user):
     """Get all users (admin/hr only)"""
     # Case-insensitive role check
-    if current_user['role'].lower() not in ['admin', 'hr']:
+    if current_user['role'].lower() not in ['admin', 'hr', 'hr_intern']:
         return jsonify({'message': 'Unauthorized'}), 403
     
     session = Session()
@@ -76,10 +76,12 @@ def get_users(current_user):
                 'id': user.id,
                 'name': user.full_name or "Unknown",
                 'email': user.email,
-                'role': user.job_title or user.role,
-                'designation': user.job_title or (profile.work_location if profile else 'N/A'), # Falback or mix
+                'role': user.job_title.name if user.job_title else user.role, 
+                'designation': user.job_title.name if user.job_title else (profile.work_location if profile else 'N/A'),
                 'dept': dept.name if dept else 'N/A',
                 'status': status,
+                'access_level': user.access_level,
+                'manager_name': user.manager.full_name if user.manager else 'Head Office',
                 'joined': (profile.joining_date.isoformat() if profile and profile.joining_date else 
                           (user.created_at.isoformat() if user.created_at else None))
             })
@@ -116,7 +118,7 @@ def get_user(current_user, user_id):
                 'email': user.email,
                 'full_name': user.full_name,
                 'role': user.role,
-                'job_title': user.job_title,
+                'job_title': user.job_title.name if user.job_title else None,
                 'department_id': user.department_id,
                 'joining_date': joining_date
             }
@@ -131,21 +133,120 @@ def get_dashboard_stats(current_user):
     session = Session()
     try:
         from models import EmployeeProfile
-        # Count only approved employees (valid profiles)
-        total_employees = session.query(EmployeeProfile).filter_by(profile_status='approved').count()
-        pending_onboarding = session.query(EmployeeProfile).filter_by(profile_status='submitted').count()
+        user_id = current_user.get('user_id')
+        access_level = current_user.get('access_level', 1)
         
-        # Mock/Placeholder values for now until leave system exists
-        on_leave = 5 
-        active_today = max(0, total_employees - on_leave)
+        if access_level >= 3: # Admin/HR Head - Global Stats
+            total_employees = session.query(User).count()
+            pending_onboarding = session.query(User).filter_by(onboarding_status='pending').count()
+            active_today = total_employees # Placeholder
+        elif access_level == 2: # Manager - Team Stats
+            total_employees = session.query(User).filter_by(manager_id=user_id).count()
+            pending_onboarding = session.query(User).filter(User.manager_id == user_id, User.onboarding_status == 'pending').count()
+            active_today = total_employees # Placeholder
+        else: # Employee - Personal/Peer Stats
+            total_employees = session.query(User).filter_by(department_id=current_user.get('department_id')).count()
+            pending_onboarding = 0
+            active_today = total_employees # Placeholder
+
+        return jsonify({
+            'success': True,
+            'stats': {
+                'totalEmployees': total_employees,
+                'pendingOnboarding': pending_onboarding,
+                'activeToday': active_today,
+                'onLeave': 0
+            }
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@user_bp.route('/<int:user_id>', methods=['PATCH'])
+@token_required
+def update_user(current_user, user_id):
+    """Update user details (Admin only)"""
+    if current_user.get('access_level', 1) < 3:
+        return jsonify({'message': 'Unauthorized - Admin only'}), 403
+    
+    session = Session()
+    try:
+        user = session.query(User).filter_by(id=user_id).first()
+        if not user:
+            return jsonify({'success': False, 'message': 'User not found'}), 404
         
-        stats = {
-            'totalEmployees': total_employees,
-            'pendingOnboarding': pending_onboarding,
-            'activeToday': active_today,
-            'onLeave': on_leave
-        }
-        return jsonify({'success': True, 'stats': stats}), 200
+        data = request.json
+        if 'access_level' in data:
+            user.access_level = int(data['access_level'])
+        if 'full_name' in data:
+            user.full_name = data['full_name']
+        if 'department_id' in data:
+            user.department_id = data['department_id']
+        if 'manager_id' in data:
+            user.manager_id = data['manager_id']
+        
+        session.commit()
+        return jsonify({'success': True, 'message': 'User updated successfully'}), 200
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@user_bp.route('/<int:user_id>', methods=['DELETE'])
+@token_required
+def delete_user(current_user, user_id):
+    """Delete user (Admin only)"""
+    if current_user.get('access_level', 1) < 3:
+        return jsonify({'message': 'Unauthorized - Admin only'}), 403
+    
+    session = Session()
+    try:
+        user = session.query(User).filter_by(id=user_id).first()
+        if not user:
+            return jsonify({'success': False, 'message': 'User not found'}), 404
+        
+        # Also clean up profile
+        from models import EmployeeProfile
+        profile = session.query(EmployeeProfile).filter_by(user_id=user_id).first()
+        if profile:
+            session.delete(profile)
+            
+        session.delete(user)
+        session.commit()
+        return jsonify({'success': True, 'message': 'User deleted successfully'}), 200
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@user_bp.route('/hierarchy', methods=['GET'])
+@token_required
+def get_hierarchy(current_user):
+    """Returns the company hierarchy structure"""
+    session = Session()
+    try:
+        users = session.query(User).all()
+        
+        # Build a flat list with basic info
+        hierarchy_data = []
+        for u in users:
+            hierarchy_data.append({
+                'id': u.id,
+                'name': u.full_name,
+                'email': u.email,
+                'role': u.role,
+                'job_title': u.job_title.name if u.job_title else 'Employee',
+                'manager_id': u.manager_id,
+                'access_level': u.access_level
+            })
+            
+        return jsonify({
+            'success': True,
+            'hierarchy': hierarchy_data
+        }), 200
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
     finally:

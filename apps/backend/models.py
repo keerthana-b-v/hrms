@@ -28,6 +28,21 @@ class JobTitle(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
+from sqlalchemy import Table
+
+# Association Table for User Roles
+user_roles = Table('user_roles', Base.metadata,
+    Column('user_id', Integer, ForeignKey('users.id')),
+    Column('role_id', Integer, ForeignKey('roles.id'))
+)
+
+class Role(Base):
+    __tablename__ = 'roles'
+    
+    id = Column(Integer, primary_key=True)
+    name = Column(String(50), nullable=False, unique=True) # admin, hr, employee
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
 class User(Base):
     __tablename__ = 'users'
 
@@ -35,15 +50,26 @@ class User(Base):
     full_name = Column(String(255))
     email = Column(String(120), nullable=False, unique=True)
     password_hash = Column(String(255), nullable=False)
-    job_title = Column(String(100), nullable=True)          # ✅ EXISTS
-    role = Column(String(50), nullable=False)               
+    job_title_id = Column(Integer, ForeignKey('job_titles.id'), nullable=True)
+    job_title = relationship("JobTitle", backref="users")
+    
+    # role = Column(String(50), nullable=False) # REMOVE
+    roles = relationship('Role', secondary=user_roles, backref='users')
+    
     department_id = Column(Integer, ForeignKey('departments.id'), nullable=True)
     is_verified = Column(Boolean, default=False)
     last_otp = Column(String(6), nullable=True)
     otp_created_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    onboarding_status = Column(String(20), default='pending')  # ✅ EXISTS  
+    onboarding_status = Column(String(20), default='pending')  
     personal_email = Column(String(255))   
+    
+    # New Hierarchy & Permission fields
+    access_level = Column(Integer, default=1) # 1: View, 2: Manager, 3: Full Admin/HR
+    manager_id = Column(Integer, ForeignKey('users.id'), nullable=True)
+    
+    # Relationship for hierarchy (self-referential)
+    manager = relationship("User", remote_side=[id], backref="subordinates")
 
     def set_password(self, password):
         self.password_hash = bcrypt.hashpw(
@@ -56,6 +82,19 @@ class User(Base):
             password.encode('utf-8'),
             self.password_hash.encode('utf-8')
         )
+    
+    @property
+    def role(self):
+        """Temporary backward compatibility: return highest priority role name"""
+        if not self.roles:
+            return "employee"
+        
+        role_names = [r.name for r in self.roles]
+        if "admin" in role_names: return "admin"
+        if "hr" in role_names: return "hr"
+        if "hr_intern" in role_names: return "hr_intern"
+        if "manager" in role_names: return "manager"
+        return "employee"
                       
 
 class OTPCode(Base):
@@ -143,3 +182,18 @@ class EmployeeDocument(Base):
     uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
     user = relationship("User", backref="documents")
+
+
+class LeaveRequest(Base):
+    __tablename__ = 'leave_requests'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    leave_type = Column(String(50), nullable=False) # e.g., 'Sick', 'Casual', 'Vacation'
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    reason = Column(String(500))
+    status = Column(String(20), default='pending') # pending, approved, rejected
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    
+    user = relationship("User", backref="leave_requests_list")  # Changed backref name to avoid conflict if any

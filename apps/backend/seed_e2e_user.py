@@ -1,6 +1,6 @@
 
 from db_config import Session
-from models import User, Department, EmployeeProfile, EmployeeDocument, Notification
+from models import User, Department, JobTitle, EmployeeProfile, EmployeeDocument, Notification, Role
 from app import hash_password
 
 def seed_users():
@@ -12,6 +12,19 @@ def seed_users():
             dept = Department(name="Engineering")
             session.add(dept)
             session.commit()
+            
+        # Ensure Job Title exists
+        tester_title = session.query(JobTitle).filter_by(name="Tester").first()
+        if not tester_title:
+            tester_title = JobTitle(name="Tester", department_id=dept.id)
+            session.add(tester_title)
+            session.commit()
+
+        # Ensure Roles exist
+        for r_name in ["admin", "hr", "employee", "manager", "hr_intern"]:
+            if not session.query(Role).filter_by(name=r_name).first():
+                session.add(Role(name=r_name))
+        session.commit()
             
         users_to_seed = [
             {
@@ -33,22 +46,33 @@ def seed_users():
             if user:
                 print(f"Updating existing user {u['email']}")
                 user.password_hash = hash_password(u["password"])
-                user.role = u["role"]
+                # user.role = u["role"] # Deprecated
                 user.department_id = dept.id
                 user.full_name = u["full_name"]
                 user.onboarding_status = "pending" if u["role"] == "employee" else "approved"
+                # Update job title
+                user.job_title = tester_title
+                
+                # Update role
+                user.roles = [] # Clear existing
+                role_obj = session.query(Role).filter_by(name=u["role"]).first()
+                if role_obj: user.roles.append(role_obj)
+
             else:
                 print(f"Creating new user {u['email']}")
                 user = User(
                     full_name=u["full_name"],
                     email=u["email"],
                     password_hash=hash_password(u["password"]),
-                    role=u["role"],
+                    # role=u["role"], # Deprecated
                     department_id=dept.id,
-                    job_title="Tester",
+                    job_title=tester_title,
                     onboarding_status="pending" if u["role"] == "employee" else "approved"
                 )
                 session.add(user)
+                # Assign role
+                role_obj = session.query(Role).filter_by(name=u["role"]).first()
+                if role_obj: user.roles.append(role_obj)
             
             # Flush to get user.id for new users
             session.flush()

@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify
 from db_config import Session
 from models import (
-    User, Department, JobTitle
+    User, Department, JobTitle, Role
 )
 from datetime import datetime
 import bcrypt
@@ -136,10 +136,22 @@ def register_employee():
         # Create user account
         user = User(
             email=data['work_email'],
-            role='employee',
+            # role='employee', # Deprecated
             department_id=data.get('department_id'),
             is_verified=False
         )
+        # Determine Role
+        requested_role = data.get('role', 'employee').strip().lower()
+        if requested_role not in ['employee', 'hr_intern']:
+             requested_role = 'employee' # Force safe default
+
+        target_role = session.query(Role).filter_by(name=requested_role).first()
+        if not target_role:
+             target_role = Role(name=requested_role)
+             session.add(target_role)
+        
+        user.roles.append(target_role)
+        
         temp_password = data.get('temp_password', ''.join(random.choices(string.ascii_letters + string.digits, k=10)))
         user.set_password(temp_password)
         session.add(user)

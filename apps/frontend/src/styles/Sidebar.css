@@ -131,57 +131,56 @@
 ---------------------------- */
 @media (max-width: 768px) {
   .sidebar {
-    width: calc(100% - 32px);
-    /* Margin on sides */
-    height: 65px;
-    left: 16px;
-    top: 16px;
-    /* Margin from top */
+    width: 100%;
+    height: 60px;
+    left: 0;
+    top: 0;
     flex-direction: row;
     align-items: center;
-    padding: 0 15px;
-    border-radius: 16px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
+    padding: 0 16px;
+    border-radius: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    backdrop-filter: none;
+    justify-content: space-between;
   }
 
   .logo-area {
     margin-bottom: 0;
-    margin-right: 15px;
+    margin-right: 12px;
   }
 
   .nav-menu {
     flex-direction: row;
-    justify-content: flex-start;
+    justify-content: center;
     overflow-x: auto;
-    padding-bottom: 0;
-    gap: 5px;
+    padding: 0;
+    gap: 8px;
     scrollbar-width: none;
-    /* Hide scrollbar Firefox */
+    flex: 1;
   }
 
   .nav-menu::-webkit-scrollbar {
     display: none;
-    /* Hide scrollbar Chrome/Safari */
   }
 
   .nav-item {
     width: 40px;
     height: 40px;
     flex-shrink: 0;
+    border-radius: 10px;
   }
 
   .logout-section {
-    margin: 0 0 0 10px;
+    margin: 0 0 0 8px;
     width: 40px;
     height: 40px;
-    border-top: none;
+    flex-shrink: 0;
   }
 
   .nav-tooltip {
     display: none;
-    /* Hide tooltips on mobile */
   }
 }
 

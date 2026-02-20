@@ -78,7 +78,7 @@ def submit_onboarding(current_user):
         session.commit()
         
         # 3. Create Notification for HR
-        hr_users = session.query(User).filter(func.lower(User.role).in_(['hr', 'admin'])).all()
+        hr_users = session.query(User).filter(func.lower(User.role).in_(['hr', 'admin', 'hr_intern'])).all()
         for hr in hr_users:
             notif = Notification(
                 user_id=hr.id,
@@ -355,24 +355,43 @@ def get_employee_review_data(current_user, user_id):
         if profile.onboarding_data:
             data = json.loads(profile.onboarding_data)
         else:
-            data = {
-                "personalInfo": {
-                    "fullName": user.full_name,
-                    "dob": profile.dob.isoformat() if profile.dob else None,
-                    "gender": profile.gender,
-                    "maritalStatus": profile.marital_status,
-                    "mobile": profile.mobile,
-                    "currentAddress": profile.current_address,
-                    "permanentAddress": profile.permanent_address,
-                },
-                "emergencyContact": {
-                    "name": profile.emergency_contact_name,
-                    "relationship": profile.emergency_contact_relation,
-                    "phone": profile.emergency_contact_phone
-                },
-                "employmentDetails": {},
-                "compensationPayroll": {}
-            }
+            data = {}
+
+        # Ensure all sections exist and are synced with DB
+        if "personalInfo" not in data: data["personalInfo"] = {}
+        if "emergencyContact" not in data: data["emergencyContact"] = {}
+        if "employmentDetails" not in data: data["employmentDetails"] = {}
+        if "compensationPayroll" not in data: data["compensationPayroll"] = {}
+
+        # Sync with DB values if they exist
+        data["personalInfo"].update({
+            "fullName": user.full_name,
+            "dob": profile.dob.isoformat() if profile.dob else data["personalInfo"].get("dob"),
+            "gender": profile.gender or data["personalInfo"].get("gender"),
+            "maritalStatus": profile.marital_status or data["personalInfo"].get("maritalStatus"),
+            "mobile": profile.mobile or data["personalInfo"].get("mobile"),
+            "email": user.email,
+            "currentAddress": profile.current_address or data["personalInfo"].get("currentAddress"),
+            "permanentAddress": profile.permanent_address or data["personalInfo"].get("permanentAddress"),
+        })
+
+        data["emergencyContact"].update({
+            "name": profile.emergency_contact_name or data["emergencyContact"].get("name"),
+            "relationship": profile.emergency_contact_relation or data["emergencyContact"].get("relationship"),
+            "phone": profile.emergency_contact_phone or data["emergencyContact"].get("phone"),
+            # Add aliases for OnboardingReview component
+            "primaryName": profile.emergency_contact_name or data["emergencyContact"].get("primaryName"),
+            "primaryRelationship": profile.emergency_contact_relation or data["emergencyContact"].get("primaryRelationship"),
+            "primaryContact": profile.emergency_contact_phone or data["emergencyContact"].get("primaryContact")
+        })
+
+        data["employmentDetails"].update({
+            "designation": user.job_title.name if user.job_title else None,
+            "department": user.department.name if user.department else None,
+            "doj": profile.joining_date.isoformat() if profile.joining_date else data["employmentDetails"].get("doj"),
+            "workMode": profile.work_location or data["employmentDetails"].get("workMode"),
+            "reportingManager": user.manager.full_name if user.manager else "N/A"
+        })
 
         docs_list = {}
         for d in docs:
@@ -399,7 +418,10 @@ def get_employee_review_data(current_user, user_id):
 @onboarding_bp.route("/hr/action", methods=["POST"])
 @token_required
 def hr_action(current_user):
-    # HR only
+    # HR only (HR Interns/Level 1 have limited access)
+    if current_user.get('access_level', 1) < 2:
+        return jsonify({'success': False, 'message': 'Limited Access: Only Level 2 (Managers) or Level 3 (Admins) can perform this action'}), 403
+
     session = Session()
     try:
         data = request.json

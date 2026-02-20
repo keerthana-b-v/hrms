@@ -1,9 +1,10 @@
 from flask import Blueprint, request, jsonify, Response
 from datetime import datetime, date, time, timedelta
 from calendar import weekday
-from sqlalchemy import or_, func
+from sqlalchemy import or_, func, and_
 import csv
-from io import StringIO
+import pandas as pd
+from io import StringIO, BytesIO
 
 from db_config import Session
 from models import Attendance, User, Department, EmployeeProfile
@@ -15,6 +16,144 @@ attendance_bp = Blueprint("attendance", __name__, url_prefix="/api/attendance")
 
 LATE_TIME = time(9, 30)   # 09:30
 WORK_END_TIME = time(18, 0)
+
+ALLOWED_EXTENSIONS = {'xlsx', 'xls', 'csv'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def parse_excel_time(val):
+    """
+    Tries to parse time from various excel formats:
+    - datetime object
+    - string "HH:MM"
+    - string "HH:MM:SS"
+    """
+    if pd.isna(val) or val == "":
+        return None
+    
+    # If it's already a datetime/time object
+    if isinstance(val, (datetime, time)):
+        if isinstance(val, datetime):
+            return val.time()
+        return val
+        
+    # If string
+    s = str(val).strip()
+    try:
+        # Try simplified format
+        return datetime.strptime(s, "%H:%M").time()
+    except ValueError:
+        try:
+           return datetime.strptime(s, "%H:%M:%S").time()
+        except ValueError:
+           return None
+
+@attendance_bp.route("/hr/import", methods=["POST"])
+@token_required
+def import_attendance(current_user):
+    # Check permission (HR or Admin or HR Intern)
+    if 'hr' not in current_user['roles'] and 'admin' not in current_user['roles'] and 'hr_intern' not in current_user['roles']:
+         return jsonify({"message": "Unauthorized"}), 403
+
+    if 'file' not in request.files:
+        return jsonify({"message": "No file part"}), 400
+    
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"message": "No selected file"}), 400
+        
+    if not allowed_file(file.filename):
+        return jsonify({"message": "Invalid file type. Use .csv or .xlsx"}), 400
+
+    session = Session()
+    try:
+        # Read file
+        if file.filename.endswith('.csv'):
+            df = pd.read_csv(file)
+        else:
+            df = pd.read_excel(file)
+            
+        # Validate columns
+        # Expected: Email, Date, Check In, Check Out, Status
+        required_cols = ['Email', 'Date', 'Check In', 'Check Out', 'Status']
+        if not all(col in df.columns for col in required_cols):
+             missing = [c for c in required_cols if c not in df.columns]
+             return jsonify({"message": f"Missing columns: {', '.join(missing)}"}), 400
+
+        results = {
+            "success": 0,
+            "failed": 0,
+            "errors": []
+        }
+        
+        # Pre-fetch users mapping {email: user_id}
+        users_map = {u.email: u.id for u in session.query(User.email, User.id).all()}
+
+        new_records = []
+        
+        for index, row in df.iterrows():
+            email = str(row['Email']).strip()
+            date_val = row['Date']
+            check_in_val = row['Check In']
+            check_out_val = row['Check Out']
+            status_val = str(row['Status']).strip()
+            
+            # 1. Validate User
+            user_id = users_map.get(email)
+            if not user_id:
+                results["failed"] += 1
+                results["errors"].append(f"Row {index+2}: User '{email}' not found")
+                continue
+                
+            # 2. Validate Date
+            try:
+                if isinstance(date_val, datetime):
+                    att_date = date_val.date()
+                else:
+                    att_date = pd.to_datetime(date_val).date()
+            except Exception:
+                results["failed"] += 1
+                results["errors"].append(f"Row {index+2}: Invalid date format")
+                continue
+                
+            # 3. Check if record exists
+            existing = session.query(Attendance).filter_by(user_id=user_id, date=att_date).first()
+            if existing:
+                # Update existing? Or Skip? Let's Skip for safety, or Update if user wants overwrite?
+                # For now, let's log as 'skipped/failed' to avoid overwriting live data accidentally
+                results["failed"] += 1
+                results["errors"].append(f"Row {index+2}: Record already exists for {email} on {att_date}")
+                continue
+                
+            # 4. Parse Times
+            c_in = parse_excel_time(check_in_val)
+            c_out = parse_excel_time(check_out_val)
+            
+            record = Attendance(
+                user_id=user_id,
+                date=att_date,
+                status=status_val,
+                check_in=c_in,
+                check_out=c_out
+            )
+            new_records.append(record)
+            results["success"] += 1
+            
+        if new_records:
+            session.bulk_save_objects(new_records)
+            session.commit()
+            
+        return jsonify({
+            "message": "Import completed",
+            "summary": results
+        }), 200
+
+    except Exception as e:
+        session.rollback()
+        return jsonify({"message": f"Server Error: {str(e)}"}), 500
+    finally:
+        session.close()
 
 
 def parse_iso_date(value):

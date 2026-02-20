@@ -1,59 +1,39 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import Sidebar from "../../components/Sidebar";
+import Topbar from "../../components/Topbar";
 import { logout, getUserInfo, getToken } from "../../utils/auth";
-import { FaBell } from "react-icons/fa";
+import { FaClock, FaCheckCircle, FaExclamationCircle, FaBell, FaRegCalendarAlt } from "react-icons/fa";
 
 function EmployeeDashboard() {
-  const navigate = useNavigate();
-  const [user, setUser] = useState({ full_name: "John Doe", job_title: "Employee" });
+  const [user, setUser] = useState({ full_name: "Employee", job_title: "Staff" });
   const [checkInTime, setCheckInTime] = useState(null);
   const [checkOutTime, setCheckOutTime] = useState(null);
   const [todaysHours, setTodaysHours] = useState("0h 0m");
-  
-  // Month Summary State
   const [monthSummary, setMonthSummary] = useState({ present: 0, late: 0, absent: 0 });
-  
-  // Notification State
   const [notifications, setNotifications] = useState([]);
-  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   useEffect(() => {
     const u = getUserInfo();
-    if (u) {
-      setUser({
-        full_name: u.full_name || u.name || "John Doe",
-        job_title: u.job_title || "Employee",
-      });
-    }
-
+    if (u) setUser({ full_name: u.full_name, job_title: u.job_title });
     fetchAttendanceStatus();
     fetchMonthSummary();
-    fetchNotifications();
   }, []);
 
   const fetchAttendanceStatus = async () => {
-      try {
-          const token = getToken();
-          const todayStr = new Date().toISOString().split('T')[0];
-          const res = await fetch(`http://localhost:5000/api/attendance/me?date=${todayStr}`, {
-             headers: { Authorization: `Bearer ${token}` }
-          });
-          const data = await res.json();
-          if (data) {
-              setCheckInTime(data.check_in); // "09:30 am"
-              setCheckOutTime(data.check_out);
-              
-              if (data.total_hours) {
-                  setTodaysHours(data.total_hours.replace(':', 'h ') + 'm');
-              } else if (data.check_in && !data.check_out) {
-                  setTodaysHours("Working...");
-              }
-          }
-      } catch (err) {
-          console.error("Failed to fetch attendance", err);
+    try {
+      const token = getToken();
+      const todayStr = new Date().toISOString().split('T')[0];
+      const res = await fetch(`http://localhost:5000/api/attendance/me?date=${todayStr}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data) {
+        setCheckInTime(data.check_in);
+        setCheckOutTime(data.check_out);
+        if (data.total_hours) setTodaysHours(data.total_hours.replace(':', 'h ') + 'm');
       }
+    } catch (err) { console.error(err); }
   };
 
   const fetchMonthSummary = async () => {
@@ -62,257 +42,101 @@ function EmployeeDashboard() {
       const res = await fetch("http://localhost:5000/api/attendance/me/month-summary", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        const data = await res.json();
-        setMonthSummary(data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch month summary", err);
-    }
+      if (res.ok) setMonthSummary(await res.json());
+    } catch (err) { console.error(err); }
   };
-
-  const fetchNotifications = async () => {
-    try {
-      const token = getToken();
-      const res = await fetch("http://localhost:5000/api/notifications", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        setNotifications(data.notifications);
-      }
-    } catch (error) {
-      console.error("Failed to fetch notifications", error);
-    }
-  };
-
-  const handleNotifClick = async (notif) => {
-    try {
-      const token = getToken();
-      await fetch(`http://localhost:5000/api/notifications/${notif.id}/read`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // Remove from list
-      setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
-      setShowNotifDropdown(false);
-      
-      if (notif.link) {
-        navigate(notif.link);
-      }
-    } catch (error) {
-      console.error("Error clicking notif", error);
-    }
-  };
-
-  const handleCheckIn = async () => {
-    try {
-        const token = getToken();
-        const dateStr = new Date().toISOString().split('T')[0];
-        const res = await fetch("http://localhost:5000/api/attendance/me/check-in", {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}` 
-            },
-            body: JSON.stringify({ date: dateStr })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            fetchAttendanceStatus(); // Refresh to get formatted time from backend
-            fetchMonthSummary(); 
-        } else {
-            alert(data.message);
-        }
-    } catch (err) {
-        console.error(err);
-    }
-  };
-
-  const handleCheckOut = async () => {
-    try {
-        const token = getToken();
-        const dateStr = new Date().toISOString().split('T')[0];
-        const res = await fetch("http://localhost:5000/api/attendance/me/check-out", {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}` 
-            },
-            body: JSON.stringify({ date: dateStr })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            fetchAttendanceStatus();
-            fetchMonthSummary();
-        } else {
-            alert(data.message);
-        }
-    } catch (err) {
-        console.error(err);
-    }
-  };
-
-  const initials = user.full_name
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
 
   return (
     <>
       <Sidebar onLogout={logout} />
+      <div className="dashboard-container">
+        <Topbar title="My Workspace" subtitle="Access your personal workspace and track daily activities" />
 
-      <div className="emp-layout">
-        {/* TOP BAR */}
-        <header className="emp-topbar">
-          <div className="topbar-left">
-            <h2 className="page-title">Employee Overview</h2>
-            <span className="page-subtitle">Today’s snapshot of your work</span>
+        <section className="stats-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Daily Track</span>
+              <div style={{ padding: '8px', background: '#f1f5f9', borderRadius: '8px' }}><FaClock style={{ color: '#334155' }} /></div>
+            </div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0f172a' }}>{todaysHours}</div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Active session today</span>
           </div>
 
-          <div className="topbar-right">
-       
-            {/* NOTIFICATION BELL */}
-            <div style={{ position: "relative" }}>
-              <button 
-                className="icon-btn" 
-                onClick={() => setShowNotifDropdown(!showNotifDropdown)}
-              >
-                <FaBell />
-                {notifications.length > 0 && (
-                  <span style={{
-                    position: "absolute",
-                    top: "-5px",
-                    right: "-5px",
-                    background: "red",
-                    color: "white",
-                    borderRadius: "50%",
-                    fontSize: "10px",
-                    width: "18px",
-                    height: "18px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center"
-                  }}>
-                    {notifications.length}
-                  </span>
-                )}
-              </button>
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Monthly Presence</span>
+              <div style={{ padding: '8px', background: '#f0fdf4', borderRadius: '8px' }}><FaCheckCircle style={{ color: '#10b981' }} /></div>
+            </div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0f172a' }}>{monthSummary.present}</div>
+            <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 500 }}>Days recorded</span>
+          </div>
 
-              {showNotifDropdown && (
-                <div style={{
-                  position: "absolute",
-                  top: "40px",
-                  right: "0",
-                  width: "300px",
-                  background: "white",
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-                  borderRadius: "8px",
-                  zIndex: 1000,
-                  overflow: "hidden"
-                }}>
-                  <div style={{ padding: "12px", borderBottom: "1px solid #eee", fontWeight: "bold" }}>
-                    Notifications
-                  </div>
-                  <div style={{ maxHeight: "300px", overflowY: "auto" }}>
-                    {notifications.length === 0 ? (
-                      <div style={{ padding: "12px", color: "#888", textAlign: "center" }}>No new notifications</div>
-                    ) : (
-                      notifications.map(n => (
-                        <div 
-                          key={n.id} 
-                          onClick={() => handleNotifClick(n)}
-                          style={{
-                            padding: "12px",
-                            borderBottom: "1px solid #eee",
-                            cursor: "pointer",
-                            background: n.type === 'onboarding' ? '#f0f9ff' : 'white'
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"}
-                          onMouseLeave={(e) => e.currentTarget.style.background = n.type === 'onboarding' ? '#f0f9ff' : 'white'}
-                        >
-                          <p style={{ margin: 0, fontSize: "14px", color: "#333" }}>{n.message}</p>
-                          <span style={{ fontSize: "11px", color: "#999" }}>
-                            {new Date(n.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Late Marks</span>
+              <div style={{ padding: '8px', background: '#fef2f2', borderRadius: '8px' }}><FaExclamationCircle style={{ color: '#ef4444' }} /></div>
+            </div>
+            <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#0f172a' }}>{monthSummary.late}</div>
+            <span style={{ fontSize: '0.75rem', color: monthSummary.late > 0 ? '#ef4444' : '#64748b', fontWeight: 500 }}>This calendar month</span>
+          </div>
+        </section>
+
+        <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '24px', marginTop: '24px' }}>
+          <div className="main-card" style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '32px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>Attendance Console</h3>
+              <span style={{ fontSize: '0.875rem', color: '#64748b', background: '#f8fafc', padding: '6px 12px', borderRadius: '20px', border: '1px solid #f1f5f9' }}>{new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
+              <div style={{ padding: '24px', background: '#f8fafc', borderRadius: '12px', textAlign: 'center', border: '1px solid #f1f5f9' }}>
+                <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '12px' }}>Shift Start</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#334155' }}>{checkInTime || "--:--"}</div>
+              </div>
+              <div style={{ padding: '24px', background: '#f8fafc', borderRadius: '12px', textAlign: 'center', border: '1px solid #f1f5f9' }}>
+                <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '12px' }}>Shift End</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#334155' }}>{checkOutTime || "--:--"}</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              {!checkInTime ? (
+                <button style={{ flex: 1, padding: '16px', background: '#334155', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>Punch In</button>
+              ) : (
+                <button style={{ flex: 1, padding: '16px', background: '#f1f5f9', color: '#94a3b8', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'not-allowed' }}>Punched In</button>
+              )}
+
+              {!checkOutTime ? (
+                <button style={{ flex: 1, padding: '16px', background: 'white', border: '2px solid #334155', color: '#334155', borderRadius: '12px', fontWeight: 700, cursor: checkInTime ? 'pointer' : 'not-allowed', opacity: checkInTime ? 1 : 0.5 }}>Punch Out</button>
+              ) : (
+                <button style={{ flex: 1, padding: '16px', background: '#f1f5f9', color: '#94a3b8', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'not-allowed' }}>Day Completed</button>
               )}
             </div>
+          </div>
 
-            <div className="user-chip">
-              <div className="user-text">
-                <span className="user-fullname">{user.full_name}</span>
-                <span className="user-job_title">{user.job_title}</span>
+          <div className="side-card" style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '32px' }}>
+            <h3 style={{ margin: '0 0 24px', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>Company Updates</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ display: 'flex', gap: '16px', padding: '16px', background: '#f8fafc', borderRadius: '12px' }}>
+                <div style={{ width: '40px', height: '40px', background: '#e0f2fe', color: '#0284c7', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FaBell />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#1e293b' }}>Welcome Onboard</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>Your environment is ready for use.</div>
+                </div>
               </div>
-              <div className="user-avatar">{initials}</div>
+              <div style={{ display: 'flex', gap: '16px', padding: '16px', background: '#f8fafc', borderRadius: '12px' }}>
+                <div style={{ width: '40px', height: '40px', background: '#fdf2f8', color: '#db2777', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <FaRegCalendarAlt />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#1e293b' }}>New Leave Policy</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>Revised casual leave guidelines.</div>
+                </div>
+              </div>
             </div>
           </div>
-        </header>
-
-        {/* MAIN CONTENT */}
-        <main className="emp-main">
-          {/* ROW 1 – Stats */}
-          <section className="emp-row stats-row">
-            <div className="stat-card emp-card">
-              <div className="stat-label">Today’s hours</div>
-              <div className="stat-value">{todaysHours}</div>
-              <div className="stat-meta positive">Today</div>
-            </div>
-            <div className="stat-card emp-card">
-                <div className="stat-label">Days Present</div>
-                <div className="stat-value">{monthSummary.present}</div>
-                <div className="stat-meta positive">This Month</div>
-            </div>
-            <div className="stat-card emp-card">
-                <div className="stat-label">Late Arrivals</div>
-                <div className="stat-value">{monthSummary.late}</div>
-                <div className={`stat-meta ${monthSummary.late > 0 ? 'warning' : 'neutral'}`}>This Month</div>
-            </div>
-          </section>
-
-          {/* ROW 2 – ATTENDANCE CARD ONLY */}
-          <section className="emp-row">
-            <div className="emp-card attendance-card" style={{ maxWidth: '600px' }}>
-              <div className="card-header-row">
-                <h3>Today’s Attendance</h3>
-              </div>
-
-              <div className="attendance-main">
-                <div className="attendance-block">
-                  <span className="attendance-label">Check In</span>
-                  <span className="attendance-time">{checkInTime || "--:--"}</span>
-                </div>
-                <div className="attendance-block">
-                  <span className="attendance-label">Check Out</span>
-                  <span className="attendance-time">{checkOutTime || "--:--"}</span>
-                </div>
-              </div>
-
-              <div className="attendance-actions">
-                <button
-                  className="primary-btn"
-                  onClick={handleCheckIn}
-                  disabled={!!checkInTime}
-                >
-                  {checkInTime ? "Checked In" : "Check In"}
-                </button>
-                <button
-                  className="outline-btn"
-                  onClick={handleCheckOut}
-                  disabled={!!checkOutTime || !checkInTime}
-                >
-                  {checkOutTime ? "Checked Out" : "Check Out"}
-                </button>
-              </div>
-            </div>
-          </section>
-        </main>
+        </div>
       </div>
     </>
   );

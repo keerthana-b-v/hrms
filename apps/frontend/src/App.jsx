@@ -12,16 +12,26 @@ import HREmployees from "./pages/HR/HREmployees";
 // (optional placeholders)
 import HRAttendance from "./pages/HR/Attendance";   // create later
 import HROnboarding from "./pages/HR/HROnboarding";
+import CompanyHierarchy from "./pages/HR/CompanyHierarchy";
+import HRLeaves from "./pages/HR/HRLeaves";
 
 // Admin Pages
 import AdminDashboard from "./pages/Admin/AdminDashboard";
+import AdminEmployees from "./pages/Admin/Employees";
+import AdminDepartments from "./pages/Admin/Departments";
+import AdminReports from "./pages/Admin/Reports";
+import AdminSettings from "./pages/Admin/Settings";
 // (optional placeholders)
 // import AdminAttendance from "./pages/Admin/AdminAttendance"; // create later
 
 // Employee Pages
 import EmployeeDashboard from "./pages/Employee/EmployeeDashboard";
+import ManagerDashboard from "./pages/Manager/ManagerDashboard";
 import AttendancePage from "./pages/Employee/Attendance"; // ✅ new
 import OnboardingPage from "./pages/OnboardingPage";
+import ComingSoon from "./pages/ComingSoon";
+import LeaveRequest from "./pages/Employee/LeaveRequest";
+import LeaveApprovals from "./pages/Manager/LeaveApprovals";
 
 // --- 2. Auth Utilities ---
 import { getToken, getUserRole } from "./utils/auth";
@@ -35,9 +45,15 @@ const RequireAuth = ({ children, allowedRoles }) => {
     return <Navigate to="/login" replace />;
   }
 
+  // ALLOW hr_intern for HR pages
   if (allowedRoles && !allowedRoles.includes(userRole)) {
+    // If user is hr_intern but trying to access HR page, allow it if HR is allowed
+    if (userRole === 'hr_intern' && allowedRoles.includes('hr')) {
+      return children;
+    }
+
     if (userRole === "admin") return <Navigate to="/admin/dashboard" replace />;
-    if (userRole === "hr") return <Navigate to="/hr/dashboard" replace />;
+    if (userRole === "hr" || userRole === "hr_intern") return <Navigate to="/hr/dashboard" replace />;
     if (userRole === "employee" || userRole === "manager")
       return <Navigate to="/emp/dashboard" replace />;
     return <Navigate to="/login" replace />;
@@ -57,10 +73,12 @@ const RootRedirect = () => {
     case "admin":
       return <Navigate to="/admin/dashboard" replace />;
     case "hr":
+    case "hr_intern": // Route intern to HR dashboard
       return <Navigate to="/hr/dashboard" replace />;
     case "employee":
-    case "manager":
       return <Navigate to="/emp/dashboard" replace />;
+    case "manager":
+      return <Navigate to="/manager/dashboard" replace />;
     default:
       return <Navigate to="/login" replace />;
   }
@@ -88,15 +106,38 @@ function App() {
           </RequireAuth>
         }
       />
-      {/* <Route
-        path="/admin/attendance"
+      <Route
+        path="/admin/employees"
         element={
           <RequireAuth allowedRoles={["admin"]}>
-            <AdminAttendance />
+            <AdminEmployees />
           </RequireAuth>
         }
-      /> */}
-      {/* more admin routes ... */}
+      />
+      <Route
+        path="/admin/departments"
+        element={
+          <RequireAuth allowedRoles={["admin"]}>
+            <AdminDepartments />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/reports"
+        element={
+          <RequireAuth allowedRoles={["admin"]}>
+            <AdminReports />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/settings"
+        element={
+          <RequireAuth allowedRoles={["admin"]}>
+            <AdminSettings />
+          </RequireAuth>
+        }
+      />
 
       {/* ============================== */}
       {/* HR ROUTES */}
@@ -118,6 +159,14 @@ function App() {
         }
       />
       <Route
+        path="/hr/leaves"
+        element={
+          <RequireAuth allowedRoles={["hr"]}>
+            <HRLeaves />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/hr/attendance"
         element={
           <RequireAuth allowedRoles={["hr"]}>
@@ -133,16 +182,39 @@ function App() {
           </RequireAuth>
         }
       />
-      {/* more HR routes ... */}
+      <Route
+        path="/hr/hierarchy"
+        element={
+          <RequireAuth allowedRoles={["hr", "admin", "manager"]}>
+            <CompanyHierarchy />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/hr/payroll"
+        element={
+          <RequireAuth allowedRoles={["hr"]}>
+            <ComingSoon title="Payroll Processing" />
+          </RequireAuth>
+        }
+      />
 
       {/* ============================== */}
-      {/* EMPLOYEE ROUTES */}
+      {/* EMPLOYEE & MANAGER ROUTES */}
       {/* ============================== */}
       <Route
         path="/emp/dashboard"
         element={
-          <RequireAuth allowedRoles={["employee", "manager"]}>
+          <RequireAuth allowedRoles={["employee"]}>
             <EmployeeDashboard />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/dashboard"
+        element={
+          <RequireAuth allowedRoles={["manager"]}>
+            <ManagerDashboard />
           </RequireAuth>
         }
       />
@@ -151,6 +223,38 @@ function App() {
         element={
           <RequireAuth allowedRoles={["employee", "manager"]}>
             <AttendancePage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/emp/documents"
+        element={
+          <RequireAuth allowedRoles={["employee"]}>
+            <ComingSoon title="My Documents" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/emp/payroll"
+        element={
+          <RequireAuth allowedRoles={["employee"]}>
+            <ComingSoon title="My Payslips & Payroll" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/emp/leaves"
+        element={
+          <RequireAuth allowedRoles={["employee", "manager"]}>
+            <LeaveRequest />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/leaves"
+        element={
+          <RequireAuth allowedRoles={["manager", "admin", "hr"]}>
+            <LeaveApprovals />
           </RequireAuth>
         }
       />

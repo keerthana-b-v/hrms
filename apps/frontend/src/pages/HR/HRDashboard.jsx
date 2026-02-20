@@ -1,39 +1,30 @@
-
-
-// export default HRDashboard;
 import React, { useState, useEffect } from "react";
-import { FaUsers, FaClock, FaUserCheck, FaUserTimes, FaPlus, FaFileAlt, FaBell, FaUserPlus } from "react-icons/fa";
+import { FaUsers, FaClock, FaUserCheck, FaPlus, FaBell, FaUserPlus, FaChartLine } from "react-icons/fa";
 import Sidebar from "../../components/Sidebar";
+import Topbar from "../../components/Topbar";
 import { logout, getUserInfo, getToken } from "../../utils/auth";
 import "./Dashboard.css";
 
 function HRDashboard() {
-  const user = getUserInfo() || { full_name: "John Doe", job_title: "HR Manager" };
-  const initials = user.full_name.split(" ").map(n => n[0]).join("").toUpperCase();
-
-  // States
   const [stats, setStats] = useState({
     totalEmployees: 0,
     pendingOnboarding: 0,
-    activeToday: 0,
-    onLeave: 0
+    activeToday: 0
   });
-  
+
   const [showQuickSetup, setShowQuickSetup] = useState(false);
   const [quickForm, setQuickForm] = useState({
     full_name: "",
     personal_email: "",
-    company_email: "",      // ← NEW: Manual company email
+    company_email: "",
     department: "",
     job_title: "",
     temp_password: ""
   });
   const [departments, setDepartments] = useState([]);
-  const [jobTitlesByDept, setJobTitlesByDept] = useState({}); // ← Dept → Job Titles
+  const [jobTitlesByDept, setJobTitlesByDept] = useState({});
   const [loading, setLoading] = useState(false);
-  const [deptLoading, setDeptLoading] = useState({}); // Loading per dept
 
-  // Fetch data on mount
   useEffect(() => {
     fetchDepartments();
     fetchStats();
@@ -41,14 +32,12 @@ function HRDashboard() {
 
   const fetchStats = async () => {
     try {
-        const token = getToken();
-        const res = await fetch('http://localhost:5000/users/dashboard-stats', {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        const data = await res.json();
-        if (data.success) {
-            setStats(data.stats);
-        }
+      const token = getToken();
+      const res = await fetch('http://localhost:5000/users/dashboard-stats', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) setStats(data.stats);
     } catch (e) { console.error(e); }
   };
 
@@ -57,302 +46,128 @@ function HRDashboard() {
       const res = await fetch('http://localhost:5000/departments');
       const data = await res.json();
       setDepartments(data.departments || data);
-    } catch (error) {
-      console.error('Departments fetch failed:', error);
-    }
+    } catch (error) { console.error(error); }
   };
 
-  // Fetch job titles when department changes
-  const fetchJobTitles = async (departmentName) => {
-    if (!departmentName || deptLoading[departmentName]) return;
-    
-    setDeptLoading(prev => ({ ...prev, [departmentName]: true }));
-    
+  const fetchJobTitles = async (deptId, deptName) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/job_titles?department=${departmentName}`);
+      const res = await fetch(`http://localhost:5000/api/job_titles?department_id=${deptId}`);
       const data = await res.json();
-      setJobTitlesByDept(prev => ({ ...prev, [departmentName]: Array.isArray(data) ? data : [] }));
-    } catch (error) {
-      console.error(`Job titles for ${departmentName} failed:`, error);
-    } finally {
-      setDeptLoading(prev => ({ ...prev, [departmentName]: false }));
-    }
+      setJobTitlesByDept(prev => ({ ...prev, [deptName]: Array.isArray(data) ? data : [] }));
+    } catch (error) { console.error(error); }
   };
 
   const handleDeptChange = (e) => {
-    const dept = e.target.value;
-    setQuickForm({ 
-      ...quickForm, 
-      department: dept, 
-      job_title: "" // Reset job title when dept changes
-    });
-    if (dept) {
-      fetchJobTitles(dept);
-    } else {
-      setJobTitlesByDept(prev => ({ ...prev, [dept]: [] }));
-    }
+    const deptName = e.target.value;
+    const selectedDept = departments.find(d => d.name === deptName);
+    setQuickForm({ ...quickForm, department: deptName, job_title: "" });
+    if (selectedDept) fetchJobTitles(selectedDept.id, deptName);
   };
-
-  const handleQuickSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    
-    try {
-      const res = await fetch('http://localhost:5000/api/quick-setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(quickForm)
-      });
-      
-      const result = await res.json();
-      
-      if (result.success) {
-        alert(`✅ Success! Invite sent to ${quickForm.personal_email}`);
-        setQuickForm({
-          full_name: "",
-          personal_email: "",
-          company_email: "",
-          department: "",
-          job_title: "",
-          temp_password: ""
-        });
-        setShowQuickSetup(false);
-      } else {
-        alert(`❌ Error: ${result.message || 'Something went wrong'}`);
-      }
-    } catch (error) {
-      alert(`❌ Network error: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const alerts = [
-    { title: "Pending Onboarding", count: stats.pendingOnboarding, type: "pending" },
-  ];
-
-  const quickActions = [
-    { icon: FaUsers, label: "All Employees", color: "#10B981" },
-  ];
 
   const currentJobTitles = jobTitlesByDept[quickForm.department] || [];
 
   return (
     <>
       <Sidebar onLogout={logout} />
-      
+
       <div className="dashboard-container">
-        {/* TOPBAR */}
-        <header className="emp-topbar">
-          <div className="topbar-left">
-            <h2 className="page-title">HR Overview</h2>
-            <span className="page-subtitle">Today's snapshot of your work</span>
+        <Topbar title="Human Resources" subtitle="Overview of workforce and administrative tasks" />
+
+        <section className="stats-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Total Workforce</span>
+              <FaUsers style={{ color: '#475569' }} />
+            </div>
+            <div style={{ fontSize: '2rem', fontWeight: 700, margin: '12px 0 4px' }}>{stats.totalEmployees}</div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Updated recently</span>
           </div>
 
-          <div className="topbar-right">
-            <div className="search-wrapper">
-              <input type="text" className="search-input" placeholder="Search employees, tasks..." />
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Pending Onboarding</span>
+              <FaClock style={{ color: '#475569' }} />
             </div>
-            <button className="icon-btn" title="Notifications"><FaBell /></button>
-            <div className="user-chip">
-              <div className="user-text">
-                <span className="user-fullname">{user.full_name}</span>
-                <span className="user-job_title">{user.job_title}</span>
-              </div>
-              <div className="user-avatar">{initials}</div>
-            </div>
+            <div style={{ fontSize: '2rem', fontWeight: 700, margin: '12px 0 4px' }}>{stats.pendingOnboarding}</div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Requires attention</span>
           </div>
-        </header>
 
-        {/* STATS ROW */}
-        <section className="stats-row">
-          <div className="stat-card">
-            <div className="stat-icon"><FaUsers /></div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.totalEmployees}</div>
-              <div className="stat-label">Total Employees</div>
+          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Attendance Today</span>
+              <FaUserCheck style={{ color: '#475569' }} />
             </div>
-          </div>
-          <div className="stat-card pending">
-            <div className="stat-icon"><FaClock /></div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.pendingOnboarding}</div>
-              <div className="stat-label">Pending Onboarding</div>
-            </div>
-          </div>
-          <div className="stat-card active">
-            <div className="stat-icon"><FaUserCheck /></div>
-            <div className="stat-info">
-              <div className="stat-number">{stats.activeToday}</div>
-              <div className="stat-label">Active Today</div>
-            </div>
+            <div style={{ fontSize: '2rem', fontWeight: 700, margin: '12px 0 4px' }}>{stats.activeToday}</div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Active members</span>
           </div>
         </section>
 
-        <div className="dashboard-grid">
-          {/* QUICK SETUP MODAL */}
-          {showQuickSetup && (
-            <div className="quick-setup-overlay" onClick={() => setShowQuickSetup(false)}>
-              <div className="quick-setup-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="modal-header">
-                  <FaUserPlus className="modal-icon" />
-                  <h3>Quick Employee Setup</h3>
-                  <p className="modal-subtitle">Add new hire in 30 seconds</p>
-                </div>
-
-                <form onSubmit={handleQuickSubmit} className="quick-form">
-                  <div className="form-group">
-                    <label>Full Name *</label>
-                    <input
-                      type="text"
-                      value={quickForm.full_name}
-                      onChange={(e) => setQuickForm({...quickForm, full_name: e.target.value})}
-                      placeholder="Sanju"
-                      required
-                    />
-                  </div>
-
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label>Personal Email *</label>
-                      <input
-                        type="email"
-                        value={quickForm.personal_email}
-                        onChange={(e) => setQuickForm({...quickForm, personal_email: e.target.value})}
-                        placeholder="sanju@gmail.com"
-                        required
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>Company Email *</label>
-                      <input
-                        type="email"
-                        value={quickForm.company_email}
-                        onChange={(e) => setQuickForm({...quickForm, company_email: e.target.value})}
-                        placeholder="sanju@yourcompany.com"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label>Department *</label>
-                      <select
-                        value={quickForm.department}
-                        onChange={handleDeptChange}
-                        required
-                      >
-                        <option value="">Select Department</option>
-                        {departments.map(dept => (
-                          <option key={dept.id} value={dept.name}>{dept.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-group">
-                      <label>Job Title *</label>
-                      <select
-                        value={quickForm.job_title}
-                        onChange={(e) => setQuickForm({...quickForm, job_title: e.target.value})}
-                        disabled={!quickForm.department || deptLoading[quickForm.department]}
-                        required
-                      >
-                        <option value="">
-                          {quickForm.department 
-                            ? (deptLoading[quickForm.department] ? 'Loading...' : 'Select Job Title') 
-                            : 'Select Department First'
-                          }
-                        </option>
-                        {currentJobTitles.map(job => (
-                          <option key={job.id} value={job.name}>{job.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label>Temporary Password</label>
-                    <input
-                      type="text"
-                      value={quickForm.temp_password}
-                      onChange={(e) => setQuickForm({...quickForm, temp_password: e.target.value})}
-                      placeholder="Leave blank for auto-generate"
-                    />
-                  </div>
-
-                  <div className="modal-actions">
-                    <button 
-                      type="button" 
-                      className="btn-cancel" 
-                      onClick={() => setShowQuickSetup(false)}
-                      disabled={loading}
-                    >
-                      Cancel
-                    </button>
-                    <button 
-                      type="submit" 
-                      className="btn-send" 
-                      disabled={loading || !quickForm.department || currentJobTitles.length === 0}
-                    >
-                      {loading ? "Sending..." : "Send Invite →"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* COMBINED ACTIONS CARD */}
-          <div className="combined-actions-card">
-            <div className="card-header">
-              <h3>Overview & Actions</h3>
-              <button className="quick-setup-btn" onClick={() => setShowQuickSetup(true)}>
-                <FaPlus /> Quick Setup
+        <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginTop: '24px' }}>
+          <div className="main-card" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Employee Overview</h3>
+              <button
+                onClick={() => setShowQuickSetup(true)}
+                style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', fontSize: '0.875rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                <FaPlus /> Quick Add
               </button>
             </div>
-            
-            <div className="combined-content">
-              {/* ALERTS SECTION */}
-              <div className="combined-section">
-                <h4 className="section-subtitle">Attention Needed</h4>
-                {alerts.length === 0 ? (
-                  <div className="empty-state">No pending items</div>
-                ) : (
-                  <div className="alerts-list">
-                    {alerts.map((alert, idx) => (
-                      <div key={idx} className={`alert-item ${alert.type}`}>
-                        <span className="alert-count">{alert.count}</span>
-                        <span>{alert.title}</span>
-                        <button className="alert-action" title="View Details" onClick={() => {
-                          if (alert.type === 'pending') window.location.href = '/hr/onboarding';
-                        }}>→</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <div style={{ background: '#f8fafc', borderRadius: '8px', padding: '40px', textAlign: 'center', border: '1px dashed #cbd5e1' }}>
+              <FaUsers style={{ fontSize: '2.5rem', color: '#94a3b8', marginBottom: '16px' }} />
+              <h4 style={{ margin: 0, color: '#475569' }}>Employee Directory Dashboard</h4>
+              <p style={{ color: '#64748b', fontSize: '0.875rem' }}>Detailed metrics and recent hire lists will appear here.</p>
+              <button style={{ background: 'none', border: '1px solid #0f172a', padding: '8px 16px', borderRadius: '6px', marginTop: '12px', cursor: 'pointer' }}>View Full Directory</button>
+            </div>
+          </div>
+
+          <div className="side-card" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '20px' }}>
+              <h3 style={{ margin: '0 0 16px', fontSize: '0.9rem', fontWeight: 700 }}>System Alerts</h3>
+              <div style={{ borderLeft: '3px solid #f59e0b', background: '#fffbeb', padding: '12px', borderRadius: '4px', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#92400e' }}>{stats.pendingOnboarding} Pending Onboarding</div>
+                <div style={{ fontSize: '0.75rem', color: '#b45309' }}>Please review and approve pending profiles.</div>
               </div>
+              <div style={{ borderLeft: '3px solid #3b82f6', background: '#eff6ff', padding: '12px', borderRadius: '4px' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#1e40af' }}>Org Chart Update</div>
+                <div style={{ fontSize: '0.75rem', color: '#1d4ed8' }}>2 new positions added to Engineering.</div>
+              </div>
+            </div>
 
-              {/* DIVIDER */}
-              <div className="combined-divider"></div>
-
-              {/* QUICK ACTIONS SECTION */}
-              <div className="combined-section">
-                <h4 className="section-subtitle">Quick Access</h4>
-                <div className="actions-list">
-                  {quickActions.map((action, idx) => {
-                    const Icon = action.icon;
-                    return (
-                      <div key={idx} className="action-item" style={{'--accent': action.color}}>
-                        <div className="action-icon"><Icon /></div>
-                        <span>{action.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+            <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '20px' }}>
+              <h3 style={{ margin: '0 0 16px', fontSize: '0.9rem', fontWeight: 700 }}>Quick Access</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                {['Onboarding', 'Attendance', 'Org Chart', 'Payroll'].map(item => (
+                  <button key={item} style={{ padding: '10px', background: '#f8fafc', border: '1px solid #f1f5f9', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 500, cursor: 'pointer' }}>{item}</button>
+                ))}
               </div>
             </div>
           </div>
         </div>
+
+        {showQuickSetup && (
+          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+            <div className="modal-body" style={{ background: '#fff', width: '450px', borderRadius: '16px', padding: '32px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+              <h3 style={{ margin: '0 0 24px' }}>Add New Employee</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <input type="text" placeholder="Full Name" style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                <input type="email" placeholder="Personal Email" style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }} />
+                <select
+                  value={quickForm.department}
+                  onChange={handleDeptChange}
+                  style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}
+                >
+                  <option value="">Select Department</option>
+                  {departments.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
+                </select>
+                <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
+                  <button onClick={() => setShowQuickSetup(false)} style={{ flex: 1, padding: '12px', background: '#f1f5f9', border: 'none', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+                  <button style={{ flex: 1, padding: '12px', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Submit</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

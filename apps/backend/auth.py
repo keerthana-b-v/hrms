@@ -34,15 +34,27 @@ def login_with_password():
                  department_name = dept.name
 
         # FIX: Ensure the role is consistently lowercased and stripped of whitespace
-        user_role = user.role.lower().strip() if user.role else "employee"
+        # user_role = user.role.lower().strip() if user.role else "employee"
+        
+        # New Role Logic (Multi-role)
+        roles_list = [r.name for r in user.roles] if user.roles else ["employee"]
+        
+        # Determine primary role for frontend routing
+        primary_role = "employee"
+        if "admin" in roles_list: primary_role = "admin"
+        elif "hr" in roles_list: primary_role = "hr"
+        elif "hr_intern" in roles_list: primary_role = "hr_intern"
+        elif "manager" in roles_list: primary_role = "manager"
         
         # Generate JWT token
         token = jwt.encode({
             'user_id': user.id,
             'full_name': user.full_name,
             'email': user.email,
-            'job_title': user.job_title,
-            'role': user_role, # Use normalized role in JWT
+            'job_title': user.job_title.name if user.job_title else None,
+            'role': primary_role, # Backward compatibility (singular)
+            'roles': roles_list,  # New multi-role array
+            'access_level': user.access_level or 1, # Unified permission level
             'department_id': user.department_id,
             'department': department_name,
             'exp': datetime.now(timezone.utc) + timedelta(hours=24)
@@ -55,8 +67,10 @@ def login_with_password():
                 'id': user.id,
                 'full_name': user.full_name,
                 'email': user.email,
-                'job_title' : user.job_title,
-                'role': user_role, 
+                'job_title' : user.job_title.name if user.job_title else None,
+                'role': primary_role, 
+                'roles': roles_list,
+                'access_level': user.access_level or 1,
                 'department_id': user.department_id,
                 'department': department_name,
             }

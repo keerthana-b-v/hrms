@@ -154,14 +154,15 @@ from dashboard import dashboard_bp
 from employee_registration import employee_bp
 from attendance import attendance_bp
 from onboarding import onboarding_bp # New
-from models import Department, User, JobTitle, EmployeeProfile, EmployeeDocument, Notification
-import bcrypt
-import secrets
-import re
-from datetime import datetime, timezone
+from leave import leave_bp # New
+from admin import admin_bp # New
+from models import Department, User, JobTitle, EmployeeProfile, EmployeeDocument, Notification, Role # Added Role
+import secrets # Added secrets
+import re # Added re
+import bcrypt # Ensure bcrypt is imported
 from sqlalchemy import func
 
-# ... existing imports ...
+# ...
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -207,6 +208,8 @@ app.register_blueprint(dashboard_bp)
 app.register_blueprint(attendance_bp)
 app.register_blueprint(employee_bp, url_prefix="/api/employee")
 app.register_blueprint(onboarding_bp) # New
+app.register_blueprint(leave_bp) # New
+app.register_blueprint(admin_bp) # New
 
 @app.route("/departments", methods=["GET"])
 def get_departments():
@@ -293,23 +296,43 @@ def quick_setup():
         personal_email = data.get('personal_email', '').strip().lower()
         if not personal_email:
              return jsonify({'success': False, 'message': 'Personal Email is required'}), 400
-        temp_pass = data.get('temp_password', generate_temp_password())
+             
+        # Use provided password or generate new one if empty
+        temp_pass = data.get('temp_password')
+        if not temp_pass: 
+            temp_pass = generate_temp_password()
         
         # 2. Check if user already exists
         existing_user = session.query(User).filter(User.email == personal_email).first()
         if existing_user:
             return jsonify({'success': False, 'message': 'User already exists!'}), 400
         
+        # Resolve IDs
+        dept_id = get_dept_id(data['department'])
+        
+        job_title_name = data.get('job_title')
+        job_title_obj = session.query(JobTitle).filter_by(name=job_title_name, department_id=dept_id).first()
+        job_title_id = job_title_obj.id if job_title_obj else None
+
         # 3. Create user with PERSONAL EMAIL
         user = User(
             full_name=data['full_name'],
             email=personal_email,  # ← USE PERSONAL EMAIL DIRECTLY
             password_hash=hash_password(temp_pass),
-            job_title=data['job_title'],
-            department_id=get_dept_id(data['department']),
-            role='employee',
+            job_title_id=job_title_id, # FIX: Pass ID, not string name
+            department_id=dept_id,
+            # role='employee', # REMOVED - not a column
             onboarding_status='pending'  # Add this column to User model
         )
+        
+        # Assign Role
+        requested_role = data.get('role', 'employee')
+        role_obj = session.query(Role).filter_by(name=requested_role).first()
+        if not role_obj:
+            role_obj = Role(name=requested_role)
+            session.add(role_obj)
+        user.roles.append(role_obj)
+
         session.add(user)
         session.commit()
         
@@ -394,7 +417,7 @@ def get_notifications(current_user):
             })
         
         # 2. Virtual Notification based on onboarding_status (for employees)
-        if user.role.lower() not in ['hr', 'admin']:
+        if user.role.lower() not in ['hr', 'admin', 'hr_intern']:
              if user.onboarding_status in ['pending', 'rejected', 'returned']:
                 msg = "Welcome! Please click here to complete your onboarding details."
                 type_ = "onboarding"
@@ -411,7 +434,7 @@ def get_notifications(current_user):
                 })
         
         # 3. Virtual Notifications for HR (Pending Reviews)
-        if user.role.lower() in ['hr', 'admin']:
+        if user.role.lower() in ['hr', 'admin', 'hr_intern']:
             pending_reviews = session.query(EmployeeProfile).filter_by(profile_status='submitted').all()
             for p in pending_reviews:
                 # Get applicant name
