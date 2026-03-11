@@ -31,7 +31,10 @@ import AttendancePage from "./pages/Employee/Attendance"; // ✅ new
 import OnboardingPage from "./pages/OnboardingPage";
 import ComingSoon from "./pages/ComingSoon";
 import LeaveRequest from "./pages/Employee/LeaveRequest";
+import EmployeeDocuments from "./pages/Employee/Documents";
+import Payroll from "./pages/Employee/Payroll";
 import LeaveApprovals from "./pages/Manager/LeaveApprovals";
+import HolidayCalendar from "./pages/HolidayCalendar";
 
 // --- 2. Auth Utilities ---
 import { getToken, getUserRole } from "./utils/auth";
@@ -145,7 +148,7 @@ function App() {
       <Route
         path="/hr/dashboard"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <HRDashboard />
           </RequireAuth>
         }
@@ -153,7 +156,7 @@ function App() {
       <Route
         path="/hr/employees"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <HREmployees />
           </RequireAuth>
         }
@@ -161,7 +164,7 @@ function App() {
       <Route
         path="/hr/leaves"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <HRLeaves />
           </RequireAuth>
         }
@@ -169,7 +172,7 @@ function App() {
       <Route
         path="/hr/attendance"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <HRAttendance />
           </RequireAuth>
         }
@@ -177,7 +180,15 @@ function App() {
       <Route
         path="/hr/onboarding"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
+            <HROnboarding />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/hr/review/:id"
+        element={
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <HROnboarding />
           </RequireAuth>
         }
@@ -193,7 +204,7 @@ function App() {
       <Route
         path="/hr/payroll"
         element={
-          <RequireAuth allowedRoles={["hr"]}>
+          <RequireAuth allowedRoles={["hr", "admin"]}>
             <ComingSoon title="Payroll Processing" />
           </RequireAuth>
         }
@@ -230,7 +241,7 @@ function App() {
         path="/emp/documents"
         element={
           <RequireAuth allowedRoles={["employee"]}>
-            <ComingSoon title="My Documents" />
+            <EmployeeDocuments />
           </RequireAuth>
         }
       />
@@ -238,7 +249,7 @@ function App() {
         path="/emp/payroll"
         element={
           <RequireAuth allowedRoles={["employee"]}>
-            <ComingSoon title="My Payslips & Payroll" />
+            <Payroll />
           </RequireAuth>
         }
       />
@@ -266,6 +277,15 @@ function App() {
           </RequireAuth>
         }
       />
+      <Route
+        path="/holidays"
+        element={
+          <RequireAuth allowedRoles={["admin", "hr", "manager", "employee", "hr_intern"]}>
+            <HolidayCalendar />
+          </RequireAuth>
+        }
+      />
+
 
       {/* CATCH ALL */}
       <Route path="*" element={<Navigate to="/login" replace />} />

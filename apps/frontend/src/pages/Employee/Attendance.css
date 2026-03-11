@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
 /* ATTENDANCE PAGE STYLES */
 
 /* --- LAYOUT & TOPBAR (Matches Dashboard) --- */
@@ -449,113 +450,107 @@
   gap: 8px;
 }
 
+
+
+.attendance-page-wrapper {
+  font-family: 'Outfit', 'Inter', sans-serif;
+}
+
 .cal-cell {
   height: 95px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: white;
   border: 1px solid #f1f5f9;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
-  padding: 10px;
+  padding: 12px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-}
-
-.cal-cell.empty {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  cursor: default;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .cal-cell:hover:not(.empty) {
   border-color: #3b82f6;
   transform: translateY(-2px);
-  box-shadow: 0 8px 12px -3px rgba(59, 130, 246, 0.15);
-  z-index: 2;
-}
-
-.cal-cell.today {
-  background: #eff6ff;
-  border-color: #3b82f6;
-  color: #1d4ed8;
-  box-shadow: 0 0 0 2px #dbeafe;
+  box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.05);
 }
 
 .cal-date-num {
-  font-size: 13px;
-  font-weight: 700;
-  color: #334155;
-  position: absolute;
-  top: 6px;
-  left: 8px;
-}
-
-.cal-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: 100%;
-}
-
-.cal-hours {
   font-size: 11px;
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.cal-times {
-  font-size: 9px;
-  color: #64748b;
-  white-space: nowrap;
-  font-weight: 500;
+  font-weight: 800;
+  color: #94a3b8;
+  position: absolute;
+  top: 10px;
+  left: 12px;
 }
 
 .cal-status {
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
-  font-weight: 800;
-  margin-bottom: 2px;
+  font-weight: 900;
+  margin-top: 4px;
   letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
 .cal-status.present {
   color: #10b981;
+  background: #f0fdf4;
 }
 
 .cal-status.late {
   color: #f59e0b;
+  background: #fffbeb;
 }
 
 .cal-status.absent {
   color: #ef4444;
+  background: #fef2f2;
+  font-size: 8px;
+  font-weight: 700;
+  opacity: 0.7;
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   position: absolute;
-  top: 8px;
-  right: 8px;
-  box-shadow: 0 0 0 2px white;
+  top: 12px;
+  right: 12px;
 }
 
-.status-dot.present {
-  background: #10b981;
+.holiday-day {
+  background: #eff6ff !important;
+  border: 1px solid #dbeafe !important;
 }
 
-.status-dot.late {
-  background: #f59e0b;
+.holiday-day .cal-date-num {
+  color: #3b82f6;
 }
 
-.status-dot.absent {
-  background: #ef4444;
+.cal-holiday-label {
+  font-size: 0.65rem;
+  color: #1d4ed8;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-top: 0;
+  background: #dbeafe;
+  padding: 4px 10px;
+  border-radius: 8px;
+  text-align: center;
+  max-width: 90%;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.1);
+}
+
+/* Hide dots on holidays to keep it clean */
+.holiday-day .status-dot {
+  display: none !important;
 }
 
 
@@ -716,5 +711,51 @@
   /* Empty Cells */
   .cal-cell.empty {
     display: block;
+  }
+}
+
+/* --- HOLIDAY HIGHLIGHTS --- */
+.holiday-cell {
+  background: #f0f9ff !important;
+  border: 1px solid #bae6fd !important;
+}
+
+.holiday-cell .card-icon {
+  color: #0284c7 !important;
+}
+
+.holiday-cell .card-time {
+  color: #0369a1 !important;
+  font-weight: 700 !important;
+}
+
+.holiday-day {
+  background: #f0f9ff !important;
+  border-color: #bae6fd !important;
+  box-shadow: 0 0 0 2px #e0f2fe inset !important;
+}
+
+.cal-holiday-label {
+  font-size: 0.6rem;
+  color: #0369a1;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-top: 4px;
+  background: #e0f2fe;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 90%;
+  border: 1px solid #bae6fd;
+}
+
+@media (max-width: 600px) {
+  .cal-holiday-label {
+    font-size: 5px;
+    padding: 1px 2px;
+    margin-top: 10px;
   }
 }

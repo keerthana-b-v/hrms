@@ -4,6 +4,7 @@ from models import User, Department
 from functools import wraps
 import jwt
 from config import Config
+from datetime import date
 
 user_bp = Blueprint('user', __name__, url_prefix='/users')
 
@@ -57,16 +58,18 @@ def get_users(current_user):
         approved_only = request.args.get('approved_only') == 'true'
 
         for user, profile, dept in results:
-            # Determine status
+            # Determine display status
             status = 'Active' # Default
             if profile and profile.profile_status:
-                 # Map profile status to display status
                  if profile.profile_status == 'submitted': status = 'Pending'
                  elif profile.profile_status == 'approved': status = 'Active'
                  elif profile.profile_status == 'rejected': status = 'Rejected'
                  else: status = profile.profile_status.capitalize()
             elif user.onboarding_status:
-                 status = user.onboarding_status.capitalize()
+                 # Normalize 'completed' to 'Active' for HR views
+                 status = 'Active' if user.onboarding_status == 'completed' else user.onboarding_status.capitalize()
+            else:
+                 status = 'Pending'
             
             # Filter if approved_only requested
             if approved_only and status != 'Active':
@@ -120,7 +123,8 @@ def get_user(current_user, user_id):
                 'role': user.role,
                 'job_title': user.job_title.name if user.job_title else None,
                 'department_id': user.department_id,
-                'joining_date': joining_date
+                'joining_date': joining_date,
+                'onboarding_status': user.onboarding_status
             }
         }), 200
     except Exception as e:
@@ -132,22 +136,27 @@ def get_user(current_user, user_id):
 def get_dashboard_stats(current_user):
     session = Session()
     try:
-        from models import EmployeeProfile
+        from models import EmployeeProfile, Attendance, Role, user_roles
         user_id = current_user.get('user_id')
         access_level = current_user.get('access_level', 1)
+        today = date.today()
         
         if access_level >= 3: # Admin/HR Head - Global Stats
             total_employees = session.query(User).count()
-            pending_onboarding = session.query(User).filter_by(onboarding_status='pending').count()
-            active_today = total_employees # Placeholder
+            pending_onboarding = session.query(EmployeeProfile).filter_by(profile_status='submitted').count()
+            active_today = session.query(Attendance).filter_by(date=today).filter(Attendance.check_in != None).count()
+            on_leave = session.query(Attendance).filter_by(date=today, status='Absent').count() # Simple mapping
         elif access_level == 2: # Manager - Team Stats
             total_employees = session.query(User).filter_by(manager_id=user_id).count()
-            pending_onboarding = session.query(User).filter(User.manager_id == user_id, User.onboarding_status == 'pending').count()
-            active_today = total_employees # Placeholder
+            pending_onboarding = session.query(User).join(EmployeeProfile).filter(User.manager_id == user_id, EmployeeProfile.profile_status == 'submitted').count()
+            active_today = session.query(Attendance).join(User).filter(User.manager_id == user_id, Attendance.date == today, Attendance.check_in != None).count()
+            on_leave = session.query(Attendance).join(User).filter(User.manager_id == user_id, Attendance.date == today, Attendance.status == 'Absent').count()
         else: # Employee - Personal/Peer Stats
-            total_employees = session.query(User).filter_by(department_id=current_user.get('department_id')).count()
+            dept_id = current_user.get('department_id')
+            total_employees = session.query(User).filter_by(department_id=dept_id).count()
             pending_onboarding = 0
-            active_today = total_employees # Placeholder
+            active_today = session.query(Attendance).join(User).filter(User.department_id == dept_id, Attendance.date == today, Attendance.check_in != None).count()
+            on_leave = session.query(Attendance).join(User).filter(User.department_id == dept_id, Attendance.date == today, Attendance.status == 'Absent').count()
 
         return jsonify({
             'success': True,

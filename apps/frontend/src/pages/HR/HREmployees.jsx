@@ -139,7 +139,7 @@ const HREmployees = () => {
           </div>
           <div className="stats-badges">
             <div className="mini-stat">Total <b>{employees.length}</b></div>
-            <div className="mini-stat active">Active <b>{employees.filter(e => e.status === "Active").length}</b></div>
+            <div className="mini-stat active">Active <b>{employees.filter(e => e.status === "Active" || e.status === "Completed").length}</b></div>
           </div>
         </div>
 
@@ -179,8 +179,11 @@ const HREmployees = () => {
                 <th>
                   <select className="heading-dropdown" onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
                     <option value="All">Status</option>
+                    <option value="Pending">Pending</option>
                     <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
                     <option value="On Leave">On Leave</option>
+                    <option value="Rejected">Rejected</option>
                   </select>
                 </th>
                 <th className="text-center">Actions</th>
@@ -207,15 +210,21 @@ const HREmployees = () => {
                       {emp.status}
                     </span>
                   </td>
-                  <td>
-                    <div className="actions-flex">
-                      <button className="act-icon-btn view" title="View Detail" onClick={() => handleView(emp)}><FaEye /></button>
-                      <button className="act-icon-btn edit" title="Edit User" onClick={() => handleEdit(emp)}><FaEdit /></button>
-                      {user.role !== 'hr_intern' && (
-                        <button className="act-icon-btn delete" title="Remove" onClick={() => handleDelete(emp.id)}><FaTrash /></button>
-                      )}
-                    </div>
-                  </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <div className="actions-flex" style={{ justifyContent: 'center', gap: '8px' }}>
+                        <button className="act-icon-btn view" title="View Detail" onClick={() => handleView(emp)} style={{ background: '#f1f5f9', color: '#475569', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}>
+                          <FaEye size={16} />
+                        </button>
+                        <button className="act-icon-btn edit" title="Edit User" onClick={() => handleEdit(emp)} style={{ background: '#e0f2fe', color: '#0284c7', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}>
+                          <FaEdit size={16} />
+                        </button>
+                        {user.role !== 'hr_intern' && (
+                          <button className="act-icon-btn delete" title="Remove" onClick={() => handleDelete(emp.id)} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}>
+                            <FaTrash size={16} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                 </tr>
               ))}
             </tbody>

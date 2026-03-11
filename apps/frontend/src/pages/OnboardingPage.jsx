@@ -24,6 +24,9 @@ function OnboardingForm() {
   const [employeeId, setEmployeeId] = useState(null)
   const [managers, setManagers] = useState([]);
   const [loadingManagers, setLoadingManagers] = useState(false);
+  const [departments, setDepartments] = useState([]);
+  const [allJobTitles, setAllJobTitles] = useState([]);
+  const [loadingData, setLoadingData] = useState(false);
   
   const [formData, setFormData] = useState({
     personalInfo: {},
@@ -36,7 +39,7 @@ function OnboardingForm() {
   // Locking Logic State
   const [rejectedSections, setRejectedSections] = useState([]);
   const [hrMessage, setHrMessage] = useState("");
-  const [debugRaw, setDebugRaw] = useState(null);
+  const [lockedFields, setLockedFields] = useState([]);
 
   const isStepLocked = (step) => {
       if (step === 6) return false;
@@ -47,24 +50,26 @@ function OnboardingForm() {
   }
 
   useEffect(() => {
-    // ALERT FOR DEBUGGING
-    console.log("ONBOARDING PAGE MOUNTED");
-    
     const u = getUserInfo();
     if (u) {
         setCurrentUser(u);
+        // Redirect if already onboarded
+        const status = u.onboarding_status?.toLowerCase();
+        if (status === 'completed' || status === 'approved') {
+            navigate('/emp/dashboard', { replace: true });
+        }
     }
 
     const fetchProgress = async () => {
        try {
          const token = getToken();
-         console.log("FETCHING PROGRESS WITH TOKEN:", token ? "(exists)" : "(MISSING)");
+ 
          const res = await fetch("http://localhost:5000/api/onboarding/progress", {
            headers: { Authorization: `Bearer ${token}` }
          });
          const data = await res.json();
-         console.log("FETCH PROGRESS DATA:", JSON.stringify(data));
-         setDebugRaw(data);
+ 
+         setLockedFields(data.data?.lockedFields || []);
 
          if (data.success && data.data) {
              setFormData(prev => {
@@ -104,7 +109,30 @@ function OnboardingForm() {
          console.error("ERROR FETCHING PROGRESS:", e);
        }
     };
-    fetchProgress();
+      fetchProgress();
+
+      const fetchMetadata = async () => {
+         setLoadingData(true);
+         try {
+           const [deptRes, jtRes, mgrRes] = await Promise.all([
+             fetch("http://localhost:5000/departments"),
+             fetch("http://localhost:5000/api/job_titles"),
+             fetch("http://localhost:5000/api/managers")
+           ]);
+           const depts = await deptRes.json();
+           const jts = await jtRes.json();
+           const mgrs = await mgrRes.json();
+
+           if (depts.success) setDepartments(depts.departments);
+           if (Array.isArray(jts)) setAllJobTitles(jts);
+           if (mgrs.success) setManagers(mgrs.managers);
+         } catch (e) {
+           console.error("Error fetching onboarding metadata:", e);
+         } finally {
+           setLoadingData(false);
+         }
+      };
+      fetchMetadata();
   }, []);
 
   useEffect(() => {
@@ -222,11 +250,7 @@ function OnboardingForm() {
             ) : (
                 <div className="onboarding-form" style={{ maxWidth: "1000px", width: "100%", margin: "0" }}>
                 
-                {debugRaw && (
-                    <div id="debug-banner" style={{background:'#eee', padding:'10px', fontSize:'11px', marginBottom:'15px', borderBottom:'1px solid #ccc', fontFamily:'monospace', display:'block'}}>
-                        <strong>DEBUG - Status:</strong> {debugRaw?.profile_status} | <strong>Locks:</strong> {JSON.stringify(rejectedSections)}
-                    </div>
-                )}
+ 
 
                 <div className="form-progress">
                     <div className="progress-steps">
@@ -284,14 +308,25 @@ function OnboardingForm() {
 
                     <fieldset disabled={isStepLocked(currentStep)} style={{border:'none', padding:0, margin:0, minInlineSize: 'auto'}}>
                         {currentStep === 1 && (
-                        <PersonalInfo data={formData.personalInfo} onUpdate={(data) => handleUpdateFormData("personalInfo", data)} />
+                        <PersonalInfo 
+                            data={formData.personalInfo} 
+                            onUpdate={(data) => handleUpdateFormData("personalInfo", data)} 
+                            lockedFields={lockedFields}
+                        />
                         )}
                         {currentStep === 2 && (
                         <EmploymentDetails
                             data={formData.employmentDetails}
                             onUpdate={(data) => handleUpdateFormData("employmentDetails", data)}
                             managers={managers}
-                            loadingManagers={false}
+                            departments={departments}
+                            jobTitles={allJobTitles.filter(jt => {
+                                if (!formData.employmentDetails.department) return true;
+                                const dept = departments.find(d => d.name === formData.employmentDetails.department);
+                                return dept ? jt.department_id === dept.id : true;
+                            })}
+                            loadingData={loadingData}
+                            lockedFields={lockedFields}
                         />
                         )}
                         {currentStep === 3 && (

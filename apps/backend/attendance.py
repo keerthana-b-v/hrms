@@ -7,7 +7,7 @@ import pandas as pd
 from io import StringIO, BytesIO
 
 from db_config import Session
-from models import Attendance, User, Department, EmployeeProfile
+from models import Attendance, User, Department, EmployeeProfile, Role, JobTitle
 from user import token_required
 
 attendance_bp = Blueprint("attendance", __name__, url_prefix="/api/attendance")
@@ -229,6 +229,12 @@ def _get_joining_date(session, user_id):
     profile = session.query(EmployeeProfile).filter_by(user_id=user_id).first()
     if profile and profile.joining_date:
         return profile.joining_date
+    
+    # Fallback to User created_at if joining_date is missing
+    user = session.query(User).get(user_id)
+    if user and user.created_at:
+        return user.created_at.date()
+        
     return None
 
 
@@ -586,18 +592,15 @@ def _build_hr_query(session, params):
     from_dt = params.get("from_dt")
     to_dt = params.get("to_dt")
 
-    query = (
-        session.query(
-            Attendance,
-            User.full_name.label("user_name"),
-            User.job_title.label("user_job_title"),
-            User.role.label("user_role"),
-            Department.name.label("dept_name"),
-        )
-        .join(User, Attendance.user_id == User.id)
-        .outerjoin(Department, User.department_id == Department.id)
-        .outerjoin(EmployeeProfile, User.id == EmployeeProfile.user_id)
-    )
+    query = session.query(
+        Attendance,
+        User.full_name.label("user_name"),
+        JobTitle.name.label("user_job_title"),
+        Department.name.label("dept_name"),
+    ).join(User, Attendance.user_id == User.id)\
+     .outerjoin(JobTitle, User.job_title_id == JobTitle.id)\
+     .outerjoin(Department, User.department_id == Department.id)\
+     .outerjoin(EmployeeProfile, User.id == EmployeeProfile.user_id)
 
     # Filter out attendance before joining date
     # Valid if date >= joining_date OR joining_date is null
@@ -628,7 +631,7 @@ def _build_hr_query(session, params):
 
     if role_filter:
         like = f"%{role_filter.lower()}%"
-        query = query.filter(func.lower(User.job_title).like(like))
+        query = query.filter(func.lower(JobTitle.name).like(like))
 
     if status:
         like = f"%{status.lower()}%"
@@ -779,8 +782,8 @@ def hr_get_attendance(current_user):
 
         data = {
             "records": [
-                row_to_dict(att, user_name, user_job_title, user_role, dept_name)
-                for (att, user_name, user_job_title, user_role, dept_name) in rows
+                row_to_dict(att, user_name, user_job_title, None, dept_name)
+                for (att, user_name, user_job_title, dept_name) in rows
             ],
             "stats": stats,
             "pagination": {

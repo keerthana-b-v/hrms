@@ -202,12 +202,20 @@ const AdminEmployees = () => {
                       </div>
                     </td>
                     <td style={{ padding: '16px 24px', textAlign: 'center' }}>
-                      <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
-                        <button onClick={() => startEdit(emp)} style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Change Role">
-                          <FaEdit style={{ fontSize: '14px', fill: '#64748b' }} />
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
+                        <button 
+                          onClick={() => startEdit(emp)} 
+                          style={{ border: 'none', background: '#f1f5f9', color: '#475569', padding: '8px', borderRadius: '8px', cursor: 'pointer', display: 'flex' }} 
+                          title="Edit User"
+                        >
+                          <FaEdit size={16} />
                         </button>
-                        <button onClick={() => handleDelete(emp.id)} style={{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid #fee2e2', background: '#fff', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Terminate Account">
-                          <FaTrash style={{ fontSize: '14px', fill: '#ef4444' }} />
+                        <button 
+                          onClick={() => handleDelete(emp.id)} 
+                          style={{ border: 'none', background: '#fee2e2', color: '#ef4444', padding: '8px', borderRadius: '8px', cursor: 'pointer', display: 'flex' }} 
+                          title="Delete User"
+                        >
+                          <FaTrash size={16} />
                         </button>
                       </div>
                     </td>

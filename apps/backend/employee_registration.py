@@ -95,8 +95,8 @@ def get_managers():
     department_id = request.args.get('department_id')
     session = Session()
     try:
-        query = session.query(User).filter(
-            (User.role == 'hr') | (User.role == 'admin') | (User.role == 'manager')
+        query = session.query(User).join(User.roles).filter(
+            Role.name.in_(['hr', 'admin', 'manager'])
         )
 
         if department_id:

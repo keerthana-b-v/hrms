@@ -148,6 +148,7 @@ def leave_action(current_user):
     data = request.get_json()
     leave_id = data.get('leave_id')
     action = data.get('action') # 'approved' or 'rejected'
+    print(f"DEBUG: leave_action called for ID {leave_id} with action '{action}'")
     
     if action not in ['approved', 'rejected']:
         return jsonify({'success': False, 'message': 'Invalid action'}), 400

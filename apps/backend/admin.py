@@ -1,8 +1,11 @@
 from flask import Blueprint, request, jsonify
 from db_config import Session
-from models import Department, JobTitle, User
+from models import Department, JobTitle, User, Holiday
 from user import token_required
 from functools import wraps
+import csv
+import io
+from datetime import datetime
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
@@ -167,3 +170,146 @@ def get_system_logs(current_user):
         {"id": 104, "method": "LOGIN", "endpoint": "/api/auth/login", "status_code": 200, "ip_address": "192.168.1.8", "timestamp": "2024-10-20T14:15:30"},
     ]
     return jsonify({'success': True, 'logs': logs}), 200
+
+@admin_bp.route('/holidays/upload', methods=['POST'])
+@token_required
+@admin_required
+def upload_holidays(current_user):
+    if 'file' not in request.files:
+        return jsonify({'success': False, 'message': 'No file uploaded'}), 400
+    
+    file = request.files['file']
+    if not file.filename.endswith('.csv'):
+        return jsonify({'success': False, 'message': 'Please upload a CSV file'}), 400
+
+    session = Session()
+    try:
+        # Read the file
+        stream = io.StringIO(file.stream.read().decode("UTF8"), newline=None)
+        csv_input = csv.DictReader(stream)
+
+        count = 0
+        skipped = 0
+        for row in csv_input:
+            # Check for required columns
+            if not row.get('Date') or not row.get('Holiday Name'):
+                continue
+
+            try:
+                # Handle different date formats or just expect YYYY-MM-DD
+                holiday_date = datetime.strptime(row['Date'], '%Y-%m-%d').date()
+            except ValueError:
+                skipped += 1
+                continue
+
+            # Check if holiday exists for that date to avoid duplicates
+            existing = session.query(Holiday).filter_by(date=holiday_date).first()
+            
+            if not existing:
+                new_h = Holiday(
+                    date=holiday_date,
+                    name=row['Holiday Name'],
+                    holiday_type=row.get('Holiday Type', 'Fixed'),
+                    description=row.get('Description', '')
+                )
+                session.add(new_h)
+                count += 1
+            else:
+                skipped += 1
+        
+        session.commit()
+        return jsonify({
+            'success': True, 
+            'message': f'Successfully imported {count} holidays! (Skipped {skipped} duplicates or invalid entries)'
+        }), 201
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'}), 500
+    finally:
+        session.close()
+
+@admin_bp.route('/holidays', methods=['POST'])
+@token_required
+@admin_required
+def add_manual_holiday(current_user):
+    data = request.json
+    session = Session()
+    try:
+        new_holiday = Holiday(
+            name=data['name'],
+            date=datetime.strptime(data['date'], '%Y-%m-%d').date(),
+            holiday_type=data.get('holiday_type', 'Fixed'),
+            description=data.get('description', '')
+        )
+        session.add(new_holiday)
+        session.commit()
+        return jsonify({'success': True, 'message': 'Holiday added successfully'}), 201
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@admin_bp.route('/holidays', methods=['GET'])
+@token_required
+@admin_required
+def get_admin_holidays(current_user):
+    """GET version for admin to view/manage holidays"""
+    session = Session()
+    try:
+        holidays = session.query(Holiday).order_by(Holiday.date.asc()).all()
+        return jsonify({
+            'success': True, 
+            'holidays': [{
+                'id': h.id,
+                'date': h.date.isoformat(),
+                'name': h.name,
+                'type': h.holiday_type,
+                'description': h.description
+            } for h in holidays]
+        }), 200
+    finally:
+        session.close()
+
+@admin_bp.route('/holidays/<int:holiday_id>', methods=['PATCH'])
+@token_required
+@admin_required
+def update_holiday(current_user, holiday_id):
+    data = request.json
+    session = Session()
+    try:
+        holiday = session.query(Holiday).get(holiday_id)
+        if not holiday:
+            return jsonify({'success': False, 'message': 'Holiday not found'}), 404
+        
+        if 'name' in data: holiday.name = data['name']
+        if 'date' in data: holiday.date = datetime.strptime(data['date'], '%Y-%m-%d').date()
+        if 'holiday_type' in data: holiday.holiday_type = data['holiday_type']
+        if 'description' in data: holiday.description = data['description']
+        
+        session.commit()
+        return jsonify({'success': True, 'message': 'Holiday updated successfully'}), 200
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@admin_bp.route('/holidays/<int:holiday_id>', methods=['DELETE'])
+@token_required
+@admin_required
+def delete_holiday(current_user, holiday_id):
+    session = Session()
+    try:
+        holiday = session.query(Holiday).get(holiday_id)
+        if not holiday:
+            return jsonify({'success': False, 'message': 'Holiday not found'}), 404
+        
+        session.delete(holiday)
+        session.commit()
+        return jsonify({'success': True, 'message': 'Holiday deleted successfully'}), 200
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()

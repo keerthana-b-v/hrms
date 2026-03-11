@@ -57,6 +57,7 @@ def login_with_password():
             'access_level': user.access_level or 1, # Unified permission level
             'department_id': user.department_id,
             'department': department_name,
+            'onboarding_status': user.onboarding_status,
             'exp': datetime.now(timezone.utc) + timedelta(hours=24)
         }, Config.SECRET_KEY, algorithm='HS256')
         
@@ -73,6 +74,7 @@ def login_with_password():
                 'access_level': user.access_level or 1,
                 'department_id': user.department_id,
                 'department': department_name,
+                'onboarding_status': user.onboarding_status,
             }
         }
         

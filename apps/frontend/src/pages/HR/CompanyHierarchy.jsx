@@ -27,9 +27,15 @@ const CompanyHierarchy = () => {
         fetchHierarchy();
     }, []);
 
+    // Helper to get total report count for a manager (including filtered employees)
+    const getReportCount = (userId) => {
+        return users.filter(u => u.manager_id === userId).length;
+    };
+
     const TreeNode = ({ node, children }) => {
         const [expanded, setExpanded] = useState(true);
         const hasChildren = children && children.length > 0;
+        const reportCount = getReportCount(node.id);
 
         return (
             <li className="tree-li">
@@ -45,7 +51,21 @@ const CompanyHierarchy = () => {
                         <div className="node-info">
                             <span className="node-name">{node.name}</span>
                             <span className="node-title">{node.job_title}</span>
-                            <span className="node-dept">{node.role}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+                                <span className="node-dept">{node.role}</span>
+                                {reportCount > 0 && (
+                                    <span style={{ 
+                                        fontSize: '10px', 
+                                        background: '#f1f5f9', 
+                                        padding: '2px 6px', 
+                                        borderRadius: '4px', 
+                                        color: '#64748b',
+                                        fontWeight: '700'
+                                    }}>
+                                        {reportCount} Reports
+                                    </span>
+                                )}
+                            </div>
                         </div>
                         <div className="node-level-tag">L{node.access_level}</div>
                         {hasChildren && (
@@ -72,16 +92,26 @@ const CompanyHierarchy = () => {
         let targets = [];
         if (isRoot) {
             const userIds = users.map(u => u.id);
+            // Root nodes: No manager or manager not in list
             targets = users.filter(user => !user.manager_id || !userIds.includes(user.manager_id));
         } else {
+            // Find direct reports for this parent
             targets = users.filter(user => user.manager_id === parentId);
         }
 
-        if (targets.length === 0) return null;
+        // PROFESSIONAL FILTER: 
+        // Hide regular employees who don't manage anyone else.
+        // We only show Admins, HR, Managers, or anyone who has reports.
+        const filteredTargets = targets.filter(u => {
+            const role = u.role?.toLowerCase();
+            const hasReports = users.some(other => other.manager_id === u.id);
+            return role === 'admin' || role === 'hr' || role === 'manager' || hasReports;
+        });
 
-        return targets.map(user => (
+        if (filteredTargets.length === 0) return null;
+
+        return filteredTargets.map(user => (
             <React.Fragment key={user.id}>
-                {/* Find children automatically to pass to TreeNode to decide "hasChildren" state */}
                 <TreeNode node={user}>
                     {buildTree(user.id)}
                 </TreeNode>
@@ -103,18 +133,10 @@ const CompanyHierarchy = () => {
     return (
         <>
             <Sidebar onLogout={logout} />
-            <div className="dashboard-container">
+            <div className="dashboard-container hierarchy-page-container">
                 <Topbar title="Organization Chart" subtitle="Visual representation of company hierarchy and reporting lines" />
 
-                <div className="hierarchy-wrapper" style={{
-                    background: '#fff',
-                    borderRadius: '24px',
-                    padding: '60px 40px',
-                    minHeight: '700px',
-                    border: '1px solid #e2e8f0',
-                    overflow: 'auto',
-                    boxShadow: 'inset 0 0 20px rgba(0,0,0,0.02)'
-                }}>
+                <div className="hierarchy-wrapper">
                     {loading ? (
                         <div style={{ textAlign: 'center', padding: '100px', color: '#64748b' }}>Constructing organizational tree...</div>
                     ) : (
@@ -127,9 +149,29 @@ const CompanyHierarchy = () => {
                 </div>
 
                 <style>{`
+                    .hierarchy-page-container {
+                        height: 100vh;
+                        display: flex;
+                        flex-direction: column;
+                        overflow: hidden;
+                    }
+                    .hierarchy-wrapper {
+                        flex: 1;
+                        background: #fff;
+                        border-radius: 20px 20px 0 0;
+                        padding: 40px;
+                        margin: 0 24px 24px 24px;
+                        border: 1px solid #e2e8f0;
+                        overflow: auto;
+                        box-shadow: inset 0 0 20px rgba(0,0,0,0.02);
+                        position: relative;
+                        display: block;
+                    }
                     .mind-tree {
                         text-align: center;
-                        white-space: nowrap;
+                        margin: 0 auto;
+                        padding-bottom: 40px;
+                        min-width: fit-content;
                     }
                     .tree-ul {
                         padding-top: 40px;
@@ -137,15 +179,16 @@ const CompanyHierarchy = () => {
                         transition: all 0.5s;
                         display: flex;
                         justify-content: center;
-                        gap: 40px;
+                        padding-left: 0;
+                        gap: 20px;
                     }
                     .tree-li {
-                        float: left;
                         text-align: center;
                         list-style-type: none;
                         position: relative;
                         padding: 40px 10px 0 10px;
                         transition: all 0.5s;
+                        min-width: fit-content;
                     }
                     /* Connectors */
                     .tree-li::before, .tree-li::after {
@@ -187,15 +230,16 @@ const CompanyHierarchy = () => {
                         width: 0;
                         height: 40px;
                     }
+                    
                     .node-card {
                         background: #fff;
-                        padding: 16px 20px;
+                        padding: 14px 18px;
                         border-radius: 16px;
-                        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+                        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
                         display: flex;
                         align-items: center;
-                        gap: 16px;
-                        width: 260px;
+                        gap: 14px;
+                        width: 240px;
                         min-height: 90px;
                         text-align: left;
                         margin: 0 auto;
@@ -203,11 +247,12 @@ const CompanyHierarchy = () => {
                         border: 1px solid #f1f5f9;
                         z-index: 10;
                         cursor: pointer;
-                        transition: transform 0.2s, box-shadow 0.2s;
+                        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
                     }
                     .node-card:hover {
-                        transform: translateY(-5px);
-                        box-shadow: 0 15px 30px -5px rgba(0,0,0,0.15);
+                        transform: translateY(-5px) scale(1.02);
+                        box-shadow: 0 20px 40px -10px rgba(0,0,0,0.12);
+                        border-color: #cbd5e1;
                     }
                     .node-avatar {
                         width: 48px;
@@ -219,18 +264,19 @@ const CompanyHierarchy = () => {
                         align-items: center;
                         justify-content: center;
                         font-weight: 800;
-                        font-size: 1.25rem;
+                        font-size: 1.2rem;
                         box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
                     }
                     .node-info {
                         display: flex;
                         flex-direction: column;
                         overflow: hidden;
+                        flex: 1;
                     }
                     .node-name {
                         font-weight: 700;
                         color: #1e293b;
-                        font-size: 1rem;
+                        font-size: 0.95rem;
                         white-space: nowrap;
                         overflow: hidden;
                         text-overflow: ellipsis;
@@ -239,34 +285,70 @@ const CompanyHierarchy = () => {
                         font-size: 0.8rem;
                         color: #64748b;
                         font-weight: 500;
-                        margin-top: 2px;
+                        margin-top: 1px;
                     }
                     .node-dept {
                         font-size: 0.7rem;
                         color: #94a3b8;
                         text-transform: uppercase;
                         letter-spacing: 0.5px;
-                        margin-top: 4px;
+                        margin-top: 3px;
                     }
                     .node-level-tag {
                         position: absolute;
-                        top: -12px;
+                        top: -10px;
                         right: 12px;
                         background: #fff;
                         border: 1px solid #e2e8f0;
                         font-size: 0.65rem;
-                        padding: 4px 8px;
+                        padding: 3px 8px;
                         border-radius: 20px;
                         font-weight: 800;
                         color: #475569;
-                        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
                     }
+                    .toggle-indicator {
+                        position: absolute;
+                        bottom: -10px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        width: 20px;
+                        height: 20px;
+                        background: #fff;
+                        border: 1px solid #cbd5e1;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 12px;
+                        cursor: pointer;
+                        z-index: 20;
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+                    }
+                    
+                    @media (max-width: 1024px) {
+                        .tree-ul {
+                            flex-direction: column;
+                            align-items: center;
+                            gap: 30px;
+                        }
+                        .tree-li {
+                            padding: 30px 0 0 0;
+                            min-width: 100%;
+                        }
+                        .tree-li::before, .tree-li::after, .tree-ul ul::before {
+                            display: none;
+                        }
+                        .node-card {
+                            max-width: 320px;
+                        }
+                    }
+
                     @keyframes fadeIn {
                         from { opacity: 0; transform: translateY(-10px); }
                         to { opacity: 1; transform: translateY(0); }
                     }
                     .animate-fade-in {
-                        animation: fadeIn 0.3s ease-out forwards;
+                        animation: fadeIn 0.4s ease-out forwards;
                     }
                 `}</style>
             </div>

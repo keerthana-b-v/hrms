@@ -18,6 +18,19 @@ function CompensationPayroll({ data, onUpdate }) {
 
       <div className="form-grid">
         <div className="form-group">
+          <label htmlFor="ctc">Annual CTC (Salary) *</label>
+          <input
+            type="text"
+            id="ctc"
+            name="ctc"
+            value={safeData.ctc ? `₹${Number(safeData.ctc).toLocaleString()}` : 'Negotiated'}
+            disabled
+            style={{ background: '#f8fafc', fontWeight: '700', color: '#1e293b' }}
+          />
+          <small style={{ color: '#64748b' }}>As per initial offer</small>
+        </div>
+
+        <div className="form-group">
           <label htmlFor="bankName">Bank Name *</label>
           <input
             type="text"

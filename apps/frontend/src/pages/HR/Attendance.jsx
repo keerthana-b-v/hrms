@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Sidebar from "../../components/Sidebar";
+import Topbar from "../../components/Topbar";
 import "./HRAttendance.css";
 import "./Dashboard.css"; // Import the Dashboard CSS for the header
 import { FaUsers, FaBell } from "react-icons/fa"; // Added FaBell
@@ -53,10 +54,12 @@ function HRAttendance() {
   const [editCheckOut, setEditCheckOut] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
-  // Default date range to today
+  // Default date range to current month
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setFromDate(today);
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+    const today = now.toISOString().split("T")[0];
+    setFromDate(firstDay);
     setToDate(today);
   }, []);
 
@@ -163,6 +166,9 @@ function HRAttendance() {
 
     if (fromDate && toDate) {
       loadAttendance();
+      // Keep it dynamic: Refresh every 60 seconds
+      const poll = setInterval(loadAttendance, 60000);
+      return () => clearInterval(poll);
     }
   }, [
     search,

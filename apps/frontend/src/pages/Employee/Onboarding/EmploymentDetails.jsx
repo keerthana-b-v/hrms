@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 
-function EmploymentDetails({ data, onUpdate }) {
+function EmploymentDetails({ data, onUpdate, departments = [], jobTitles = [], managers = [], loadingData = false }) {
   // Ensure data exists
   const safeData = data || {};
 
@@ -24,6 +24,8 @@ function EmploymentDetails({ data, onUpdate }) {
       <h2>Employment Details</h2>
       <p className="section-description">Please provide your employment information</p>
 
+      {loadingData && <p style={{fontSize: '12px', color: '#64748b', textAlign: 'center'}}>Loading latest company metadata...</p>}
+
       <div className="form-grid">
         <div className="form-group">
           <label htmlFor="employeeId">Employee ID</label>
@@ -35,25 +37,20 @@ function EmploymentDetails({ data, onUpdate }) {
           <label htmlFor="department">Department *</label>
           <select id="department" name="department" value={safeData.department || ''} onChange={handleChange} required>
             <option value="">Select Department</option>
-            <option value="HR">HR</option>
-            <option value="Tech">Tech</option>
-            <option value="Marketing">Marketing</option>
-            <option value="Finance">Finance</option>
-            <option value="Operations">Operations</option>
+            {departments.map(d => (
+                <option key={d.id} value={d.name}>{d.name}</option>
+            ))}
           </select>
         </div>
 
         <div className="form-group">
           <label htmlFor="designation">Designation *</label>
-          <input
-            type="text"
-            id="designation"
-            name="designation"
-            value={safeData.designation || ''}
-            onChange={handleChange}
-            placeholder="e.g., Senior Developer"
-            required
-          />
+          <select id="designation" name="designation" value={safeData.designation || ''} onChange={handleChange} required>
+            <option value="">Select Designation</option>
+            {jobTitles.map(jt => (
+                <option key={jt.id} value={jt.name}>{jt.name}</option>
+            ))}
+          </select>
         </div>
 
         <div className="form-group">
@@ -66,9 +63,9 @@ function EmploymentDetails({ data, onUpdate }) {
             required
           >
             <option value="">Select Manager</option>
-            <option value="manager1">John Smith</option>
-            <option value="manager2">Sarah Johnson</option>
-            <option value="manager3">Michael Brown</option>
+            {managers.map(m => (
+                <option key={m.id} value={m.name}>{m.name}</option>
+            ))}
           </select>
         </div>
 
@@ -81,7 +78,7 @@ function EmploymentDetails({ data, onUpdate }) {
           <label htmlFor="workMode">Work Mode *</label>
           <select id="workMode" name="workMode" value={safeData.workMode || ''} onChange={handleChange} required>
             <option value="">Select Work Mode</option>
-            <option value="office">Office</option>
+            <option value="office">In-Office</option>
             <option value="remote">Remote</option>
             <option value="hybrid">Hybrid</option>
           </select>

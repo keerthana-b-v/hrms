@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 
-function PersonalInfo({ data, onUpdate }) {
+function PersonalInfo({ data, onUpdate, lockedFields = [] }) {
     // Ensure data exists
     const safeData = data || {};
 
@@ -20,6 +20,8 @@ function PersonalInfo({ data, onUpdate }) {
         onUpdate(updates)
     }
 
+    const isLocked = (fieldName) => lockedFields.includes(fieldName);
+
     return (
         <div className="form-card">
             <h2>Personal Information</h2>
@@ -27,7 +29,7 @@ function PersonalInfo({ data, onUpdate }) {
 
             <div className="form-grid">
                 <div className="form-group full-width">
-                    <label htmlFor="fullName">Full Name *</label>
+                    <label htmlFor="fullName">Full Name * {isLocked('fullName') && <span title="Locked by Admin" style={{cursor:'help', fontSize:'12px'}}>🔒</span>}</label>
                     <input
                         type="text"
                         id="fullName"
@@ -36,6 +38,8 @@ function PersonalInfo({ data, onUpdate }) {
                         onChange={handleChange}
                         placeholder="Enter your full name"
                         required
+                        disabled={isLocked('fullName')}
+                        style={isLocked('fullName') ? {background: '#f8fafc', color: '#64748b'} : {}}
                     />
                 </div>
 

@@ -4,7 +4,7 @@ import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import { logout, getUserInfo, getToken } from "../../utils/auth";
 import {
-    FaSun, FaCloud, FaMoon, FaBell, FaChevronLeft, FaChevronRight, FaCheckCircle, FaTimesCircle, FaClock
+    FaSun, FaCloud, FaMoon, FaBell, FaChevronLeft, FaChevronRight, FaCheckCircle, FaTimesCircle, FaClock, FaCalendarAlt
 } from "react-icons/fa";
 
 const API_BASE = "http://localhost:5000";
@@ -21,6 +21,7 @@ function AttendancePage() {
         check_out: null,
         total_hours: null
     });
+    const [holidays, setHolidays] = useState([]);
 
     // View States
     const [currentWeekStart, setCurrentWeekStart] = useState(getStartOfWeek(new Date()));
@@ -39,7 +40,19 @@ function AttendancePage() {
             fetchProfile(u.id || u.user_id);
         }
         loadToday();
+        fetchHolidays();
     }, []);
+
+    const fetchHolidays = async () => {
+        try {
+            const token = getToken();
+            const res = await fetch(`${API_BASE}/api/holidays`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (data.success) setHolidays(data.holidays || []);
+        } catch (e) { console.error(e); }
+    };
 
     // --- HELPERS ---
     function getStartOfWeek(date) {
@@ -83,13 +96,11 @@ function AttendancePage() {
                 if (data.success && data.user.joining_date) {
                     const jDate = new Date(data.user.joining_date);
                     setDoj(jDate);
-
-                    // Set calendar initial view to current month (default) 
-                    // or to DOJ if DOJ is in future/current month? Usually current.
-
-                    // Set history start date to DOJ
-                    // Ensure we don't fetch from year 1900. 
                     startDateStr = data.user.joining_date;
+                } else if (data.success && data.user.created_at) {
+                    const cDate = new Date(data.user.created_at);
+                    setDoj(cDate);
+                    startDateStr = data.user.created_at.split('T')[0];
                 }
             }
 
@@ -176,6 +187,10 @@ function AttendancePage() {
         return history.find(h => isSameDay(new Date(h.date), dateObj));
     };
 
+    const getHoliday = (dateObj) => {
+        return holidays.find(h => isSameDay(new Date(h.date), dateObj));
+    };
+
     // --- RENDERERS ---
 
     // 1. WEEKLY TIMELINE RENDERER
@@ -206,16 +221,18 @@ function AttendancePage() {
                         className="nav-btn"
                         disabled={isPrevDisabled}
                         onClick={() => setCurrentWeekStart(addDays(currentWeekStart, -7))}
+                        style={{ fontSize: '18px', color: '#1e293b' }}
                     >
-                        <FaChevronLeft />
+                        <FaChevronLeft size={16} />
                     </button>
                     <span className="timeline-label">{getWeekRangeLabel(currentWeekStart)}</span>
                     <button
                         className="nav-btn"
                         disabled={isNextDisabled}
                         onClick={() => setCurrentWeekStart(addDays(currentWeekStart, 7))}
+                        style={{ fontSize: '18px', color: '#1e293b' }}
                     >
-                        <FaChevronRight />
+                        <FaChevronRight size={16} />
                     </button>
                 </div>
 
@@ -236,10 +253,18 @@ function AttendancePage() {
                             else if (s === 'late') { statusClass = "late"; icon = <FaClock />; label = "Late"; }
                             else if (s === 'absent' || s === 'leave') { statusClass = "absent"; icon = <FaTimesCircle />; label = "Absent"; }
                             else { statusClass = "neutral"; icon = <FaCloud />; label = s || "Idle"; }
-                        } else if (dayDate > new Date()) {
-                            statusClass = "future";
-                            icon = <FaMoon />;
-                            label = "Upcoming";
+                        } else {
+                            // CHECK FOR HOLIDAY
+                            const hol = getHoliday(dayDate);
+                            if (hol) {
+                                statusClass = "holiday-cell";
+                                icon = <FaCalendarAlt />;
+                                label = hol.name;
+                            } else if (dayDate > new Date()) {
+                                statusClass = "future";
+                                icon = <FaMoon />;
+                                label = "Upcoming";
+                            }
                         }
 
                         return (
@@ -303,12 +328,23 @@ function AttendancePage() {
             const isToday = isSameDay(dateObj, new Date());
             if (isToday) cellClass += " today";
 
+            const hol = getHoliday(dateObj);
+            if (hol) cellClass += " holiday-day";
+
             let tooltip = "";
             if (record) {
                 const s = (record.status || "").toLowerCase();
-                if (s === 'present') { statusDot = <div className="status-dot present" title="Present" />; statusText = <span className="cal-status present">Present</span>; }
-                else if (s === 'late') { statusDot = <div className="status-dot late" title="Late" />; statusText = <span className="cal-status late">Late</span>; }
-                else if (s === 'absent' || s === 'leave') { statusDot = <div className="status-dot absent" title="Absent" />; statusText = <span className="cal-status absent">Absent</span>; }
+                const isHoliday = !!hol;
+                
+                // Professional Logic: Only show status on holidays if it's POSITIVE (Worked/Present)
+                // Otherwise, the Holiday label is enough.
+                const shouldShowStatus = !isHoliday || (s !== 'absent' && s !== 'leave');
+
+                if (shouldShowStatus) {
+                    if (s === 'present') { statusDot = <div className="status-dot present" title="Present" />; statusText = <span className="cal-status present">Present</span>; }
+                    else if (s === 'late') { statusDot = <div className="status-dot late" title="Late" />; statusText = <span className="cal-status late">Late</span>; }
+                    else if (s === 'absent' || s === 'leave') { statusDot = <div className="status-dot absent" title="Absent" />; statusText = <span className="cal-status absent">Absent</span>; }
+                }
 
                 tooltip = `Status: ${s}\nIn: ${record.check_in || '--'}\nOut: ${record.check_out || '--'}\nTotal: ${record.total_hours || '--'}`;
             }
@@ -317,6 +353,7 @@ function AttendancePage() {
                 <div key={d} className={cellClass} title={tooltip}>
                     <span className="cal-date-num">{d}</span>
                     {statusDot}
+                    {hol && <div className="cal-holiday-label">{hol.name}</div>}
                     {record && (
                         <div className="cal-info">
                             {statusText}
@@ -349,12 +386,17 @@ function AttendancePage() {
                         className="nav-btn"
                         disabled={isPrevDisabled}
                         onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
+                        style={{ fontSize: '18px', color: '#1e293b' }}
                     >
-                        <FaChevronLeft />
+                        <FaChevronLeft size={16} />
                     </button>
                     <span className="cal-title">{currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
-                    <button className="nav-btn" onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}>
-                        <FaChevronRight />
+                    <button 
+                        className="nav-btn" 
+                        onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
+                        style={{ fontSize: '18px', color: '#1e293b' }}
+                    >
+                        <FaChevronRight size={16} />
                     </button>
                 </div>
                 <div className="cal-grid-header">

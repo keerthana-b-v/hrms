@@ -5,7 +5,7 @@ from app import hash_password
 from datetime import datetime, date, time, timedelta
 
 def init_db():
-    print("🚀 Initializing Database with Robust Data & Tree Structure...")
+    print("Initializing Database with Robust Data & Tree Structure...")
     
     # 1. Drop constraints and tables to ensure clean slate
     with engine.connect() as conn:
@@ -21,11 +21,11 @@ def init_db():
         conn.execute(text("DROP TABLE IF EXISTS job_titles CASCADE;"))
         conn.execute(text("DROP TABLE IF EXISTS departments CASCADE;"))
         conn.commit()
-    print("✔ Cleaned existing tables.")
+    print("Cleaned existing tables.")
 
     # 2. Create all tables
     Base.metadata.create_all(engine)
-    print("✔ Created new tables.")
+    print("Created new tables.")
 
     session = Session()
     try:
@@ -111,10 +111,10 @@ def init_db():
         session.add(LeaveRequest(user_id=hr_exec.id, leave_type='Casual', start_date=today + timedelta(days=5), end_date=today + timedelta(days=5), reason='Personal work', status='approved'))
 
         session.commit()
-        print("✅ Database Seeding Complete!")
+        print("Database Seeding Complete!")
 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"Error: {e}")
         session.rollback()
     finally:
         session.close()

@@ -156,10 +156,11 @@ from attendance import attendance_bp
 from onboarding import onboarding_bp # New
 from leave import leave_bp # New
 from admin import admin_bp # New
-from models import Department, User, JobTitle, EmployeeProfile, EmployeeDocument, Notification, Role # Added Role
+from models import Department, User, JobTitle, EmployeeProfile, EmployeeDocument, Notification, Role, Holiday # Added Holiday
 import secrets # Added secrets
 import re # Added re
 import bcrypt # Ensure bcrypt is imported
+from datetime import datetime, timezone, date
 from sqlalchemy import func
 
 # ...
@@ -172,7 +173,7 @@ def get_managers():
     session = Session()
     try:
         # Fetch users with role 'manager' (case insensitive)
-        managers = session.query(User).filter(func.lower(User.role) == 'manager').all()
+        managers = session.query(User).join(User.roles).filter(func.lower(Role.name) == 'manager').all()
         return jsonify({
             "success": True,
             "managers": [{"id": m.id, "name": m.full_name, "email": m.email} for m in managers]
@@ -334,9 +335,19 @@ def quick_setup():
         user.roles.append(role_obj)
 
         session.add(user)
+        session.flush() # Get user.id
+
+        # 3b. Create Initial Profile with CTC
+        profile = EmployeeProfile(
+            user_id=user.id,
+            ctc=data.get('ctc', 0),
+            joining_date=date.today(), # Set DOJ to today by default for quick setup
+            profile_status='pending'
+        )
+        session.add(profile)
         session.commit()
         
-        print(f"✅ User created: {personal_email} (ID: {user.id})")
+        print(f"✅ User created: {personal_email} (ID: {user.id}) with CTC: {data.get('ctc')}")
         
         # 4. Send INVITE to SAME EMAIL (personal)
         email_sent = send_email(
@@ -461,10 +472,40 @@ def get_notifications(current_user):
 @app.route('/api/notifications/<int:notif_id>/read', methods=['POST'])
 @token_required
 def mark_notification_read(current_user, notif_id):
-    # Since we are using virtual notifications driven by status,
-    # "marking read" doesn't need to persist for onboarding (it clears when status changes).
-    # We just return success to satisfy frontend call.
-    return jsonify({'success': True}), 200
+    session = Session()
+    try:
+        notif = session.query(Notification).get(notif_id)
+        if notif and notif.user_id == current_user['user_id']:
+            notif.is_read = True
+            session.commit()
+            return jsonify({'success': True}), 200
+        return jsonify({'success': False, 'message': 'Notification not found'}), 404
+    except Exception as e:
+        session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/api/holidays', methods=['GET'])
+@token_required
+def get_public_holidays(current_user):
+    """Public endpoint for all employees to view the holiday calendar"""
+    session = Session()
+    try:
+        holidays = session.query(Holiday).order_by(Holiday.date.asc()).all()
+        return jsonify({
+            'success': True,
+            'holidays': [{
+                'date': h.date.isoformat(),
+                'name': h.name,
+                'type': h.holiday_type,
+                'description': h.description
+            } for h in holidays]
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        session.close()
 
 if __name__ == "__main__":
     app.run(

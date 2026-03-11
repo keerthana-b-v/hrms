@@ -1,10 +1,11 @@
 from flask import Blueprint, request, jsonify, send_from_directory
 from db_config import Session
-from models import User, EmployeeProfile, EmployeeDocument, Notification
+from models import User, EmployeeProfile, EmployeeDocument, Notification, Department, JobTitle
 from user import token_required
 from datetime import datetime, timezone
 import os
 import uuid
+from sqlalchemy import func
 
 onboarding_bp = Blueprint("onboarding", __name__, url_prefix="/api/onboarding")
 
@@ -57,8 +58,17 @@ def submit_onboarding(current_user):
         if ed.get('designation'):
             user_obj = session.query(User).get(user_id)
             if user_obj:
-                user_obj.job_title = ed.get('designation')
+                jt = session.query(JobTitle).filter_by(name=ed.get('designation')).first()
+                if jt:
+                    user_obj.job_title = jt
         
+        if ed.get('reportingManager'):
+            user_obj = session.query(User).get(user_id)
+            if user_obj:
+                manager = session.query(User).filter_by(full_name=ed.get('reportingManager')).first()
+                if manager:
+                    user_obj.manager_id = manager.id
+
         profile.emergency_contact_name = ec.get('primaryName') or ec.get('name')
         profile.emergency_contact_relation = ec.get('primaryRelationship') or ec.get('relationship')
         profile.emergency_contact_phone = ec.get('primaryContact') or ec.get('phone')
@@ -78,7 +88,9 @@ def submit_onboarding(current_user):
         session.commit()
         
         # 3. Create Notification for HR
-        hr_users = session.query(User).filter(func.lower(User.role).in_(['hr', 'admin', 'hr_intern'])).all()
+        # Join with Role to find HR/Admins since User.role is a property
+        from models import Role
+        hr_users = session.query(User).join(User.roles).filter(func.lower(Role.name).in_(['hr', 'admin', 'hr_intern'])).all()
         for hr in hr_users:
             notif = Notification(
                 user_id=hr.id,
@@ -98,7 +110,6 @@ def submit_onboarding(current_user):
     finally:
         session.close()
 
-from sqlalchemy import func
 import traceback
 import sys
 
@@ -111,49 +122,68 @@ def get_progress(current_user):
     try:
         user_id = current_user['user_id']
         profile = session.query(EmployeeProfile).filter_by(user_id=user_id).first()
+        user_obj = session.query(User).get(user_id)
         
         data = {}
-        if profile:
-            import json
-            if profile.onboarding_data:
-                try:
-                    data = json.loads(profile.onboarding_data)
-                except:
-                    data = {}
+        import json
+        if profile and profile.onboarding_data:
+            try:
+                data = json.loads(profile.onboarding_data)
+            except:
+                data = {}
+        
+        # Initialize default sections if missing
+        if 'personalInfo' not in data: data['personalInfo'] = {}
+        if 'employmentDetails' not in data: data['employmentDetails'] = {}
+        
+        # FORCE SYNC & LOCK from User Record (Quick Setup data)
+        if user_obj:
+            # 1. Full Name
+            data['personalInfo']['fullName'] = user_obj.full_name
+            data['personalInfo']['email'] = user_obj.email
             
-            # Fallback if empty
-            if not data:
-                data = {
-                    "personalInfo": {
-                        "fullName": current_user.get('full_name'),
-                        "dob": profile.dob.isoformat() if profile.dob else "",
-                        "gender": profile.gender,
-                        "maritalStatus": profile.marital_status,
-                        "mobile": profile.mobile,
-                        "currentAddress": profile.current_address,
-                        "permanentAddress": profile.permanent_address,
-                    },
-                    "emergencyContact": {
-                        "name": profile.emergency_contact_name,
-                        "relationship": profile.emergency_contact_relation,
-                        "phone": profile.emergency_contact_phone
+            # 2. Employment Details
+            if user_obj.department:
+                data['employmentDetails']['department'] = user_obj.department.name
+            
+            if user_obj.job_title:
+                data['employmentDetails']['designation'] = user_obj.job_title.name
+            
+            # 3. Reporting Manager (from Org Chart/User Record)
+            if user_obj.manager:
+                data['employmentDetails']['reportingManager'] = user_obj.manager.full_name
+            
+            if user_obj.created_at:
+                data['employmentDetails']['doj'] = user_obj.created_at.date().isoformat()
+            
+            # 4. Compensation (CTC)
+            if profile:
+                data['compensationPayroll']['ctc'] = profile.ctc
+            
+            # 5. SYNC REAL DOCUMENTS from EmployeeDocument table
+            from models import EmployeeDocument
+            real_docs = session.query(EmployeeDocument).filter_by(user_id=user_id).all()
+            if real_docs:
+                if 'documents' not in data: data['documents'] = {}
+                for d in real_docs:
+                    # Sync DB status and filename back to JSON progress
+                    data['documents'][d.document_type] = {
+                        "name": d.document_type,
+                        "filename": d.file_url.split('/')[-1] if d.file_url else "file",
+                        "status": d.status,
+                        "document_id": d.id
                     }
-                }
-        
-        # Ensure 'employmentDetails' exists
-        if 'employmentDetails' not in data:
-            data['employmentDetails'] = {}
 
-        # FORCE Lock: Always use User Creation Date as DOJ (from Quick Setup or Registration)
-        user_obj = session.query(User).get(user_id)
-        if user_obj and user_obj.created_at:
-             data['employmentDetails']['doj'] = user_obj.created_at.date().isoformat()
-        
+            # Mark these as locked in the data structure
+            # Employee cannot change info pre-filled by Admin/HR
+            data['lockedFields'] = ['fullName', 'email', 'department', 'designation', 'reportingManager', 'doj', 'ctc']
+
         return jsonify({
             "success": True, 
             "data": data,
             "profile_status": profile.profile_status if profile else 'draft',
-            "hr_comments": profile.hr_comments if profile else None
+            "hr_comments": profile.hr_comments if profile else None,
+            "ctc": profile.ctc if profile else 0
         }), 200
     except Exception as e:
         print("ERROR in /progress:", file=sys.stderr)
@@ -435,9 +465,22 @@ def hr_action(current_user):
         if not profile or not user:
             return jsonify({"success": False, "message": "Not found"}), 404
             
+        # 0. Clear existing HR notifications for this candidate (for all HRs)
+        session.query(Notification).filter(
+            Notification.link == f"/hr/review/{user_id}",
+            Notification.is_read == False
+        ).update({"is_read": True}, synchronize_session=False)
+
         if action == 'approve_all':
             profile.profile_status = 'approved'
             user.onboarding_status = 'completed'
+            
+            # Save/Override Negotiated CTC
+            if 'ctc' in data:
+                try:
+                    profile.ctc = int(data['ctc'])
+                except: pass
+
             # Also approve all docs
             session.query(EmployeeDocument).filter_by(user_id=user_id).update({"status": "verified"})
             

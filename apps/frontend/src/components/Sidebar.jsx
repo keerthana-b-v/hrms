@@ -27,6 +27,7 @@ const roleBasedMenus = {
         { label: "Departments", icon: <FaBuilding />, path: "/admin/departments" },
         { label: "System Logs", icon: <FaFileAlt />, path: "/admin/reports" },
         { label: "Org Chart", icon: <FaChartLine />, path: "/hr/hierarchy" },
+        { label: "Holiday Calendar", icon: <FaCalendarAlt />, path: "/holidays" },
         { label: "Settings", icon: <FaCog />, path: "/admin/settings" },
     ],
 
@@ -38,6 +39,7 @@ const roleBasedMenus = {
         { label: "Attendance Records", icon: <FaClipboardList />, path: "/hr/attendance" },
         { label: "Leave Management", icon: <FaCalendarAlt />, path: "/hr/leaves" },
         { label: "Payroll", icon: <FaDollarSign />, path: "/hr/payroll" },
+        { label: "Holiday Calendar", icon: <FaCalendarAlt />, path: "/holidays" },
     ],
 
     hr_intern: [
@@ -46,6 +48,7 @@ const roleBasedMenus = {
         { label: "Onboarding", icon: <FaUserPlus />, path: "/hr/onboarding" },
         { label: "Org Chart", icon: <FaChartLine />, path: "/hr/hierarchy" },
         { label: "Attendance", icon: <FaClipboardList />, path: "/hr/attendance" },
+        { label: "Holiday Calendar", icon: <FaCalendarAlt />, path: "/holidays" },
     ],
 
     manager: [
@@ -54,6 +57,7 @@ const roleBasedMenus = {
         { label: "Leave Approvals", icon: <FaCheckCircle />, path: "/manager/leaves" },
         { label: "My Leave", icon: <FaCalendarAlt />, path: "/emp/leaves" },
         { label: "Attendance Requests", icon: <FaClipboardList />, path: "/emp/attendance" },
+        { label: "Holiday Calendar", icon: <FaCalendarAlt />, path: "/holidays" },
         { label: "Team Org", icon: <FaChartLine />, path: "/hr/hierarchy" },
     ],
 
@@ -63,6 +67,7 @@ const roleBasedMenus = {
         { label: "Request Leave", icon: <FaCalendarAlt />, path: "/emp/leaves" },
         { label: "My Documents", icon: <FaFileAlt />, path: "/emp/documents" },
         { label: "My Payslips", icon: <FaDollarSign />, path: "/emp/payroll" },
+        { label: "Holiday Calendar", icon: <FaCalendarAlt />, path: "/holidays" },
     ],
 };
 
@@ -89,7 +94,18 @@ function Sidebar({ onLogout }) {
         }
     }, [logoutCallback]);
 
-    const menuItems = roleBasedMenus[role] || roleBasedMenus.employee;
+    const user = getUserInfo();
+    const onboardingStatus = user?.onboarding_status?.toLowerCase();
+    
+    let menuItems = roleBasedMenus[role] || roleBasedMenus.employee;
+
+    // Restriction Logic for Employees
+    if (role === 'employee' && onboardingStatus !== 'approved' && onboardingStatus !== 'completed') {
+        menuItems = [
+            { label: "My Dashboard", icon: <FaHome />, path: "/emp/dashboard" },
+            { label: "Complete Onboarding", icon: <FaUserPlus />, path: "/onboarding" },
+        ];
+    }
 
     const confirmLogout = () => {
         setShowModal(false);

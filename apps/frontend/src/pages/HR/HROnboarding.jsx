@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import Sidebar from "../../components/Sidebar";
 import { logout, getToken, getUserInfo } from "../../utils/auth";
 import { FaBell, FaCheck, FaTimes, FaEye, FaSearch, FaFilter, FaFileAlt, FaUserClock, FaChalkboardTeacher, FaUserCheck } from "react-icons/fa";
 import "./Dashboard.css"; 
-// Remove separate OnboardingForm.css import if not needed or ensure it doesn't conflict. 
-// Keeping it for modal styles if they are used there.
 import "../../styles/OnboardingForm.css"; 
 import OnboardingReview from "../OnboardingReview";
 
 function HROnboarding() {
+  const { id: routeId } = useParams();
+  const navigate = useNavigate();
   const user = getUserInfo() || { full_name: "HR Manager", job_title: "Administrator" };
   const initials = user.full_name.split(" ").map(n => n[0]).join("").toUpperCase();
 
@@ -32,6 +33,16 @@ function HROnboarding() {
   useEffect(() => {
     fetchCandidates();
   }, [activeTab]);
+
+  // Handle direct review link from notifications
+  useEffect(() => {
+    if (routeId && candidates.length > 0) {
+      const target = candidates.find(c => String(c.id) === String(routeId));
+      if (target) {
+        viewDetails(target);
+      }
+    }
+  }, [routeId, candidates]);
 
   const fetchCandidates = async () => {
     try {
@@ -88,7 +99,8 @@ function HROnboarding() {
   }
 
   const [sectionStatusMap, setSectionStatusMap] = useState({});
-
+  const [negotiatedCTC, setNegotiatedCTC] = useState(0);
+  
   const viewDetails = async (candidate) => {
       setSelectedCandidate(candidate);
       setSectionStatusMap({}); // Reset
@@ -101,7 +113,8 @@ function HROnboarding() {
           const data = await res.json();
           if(data.success) {
               setReviewData(data.data);
-              
+              setNegotiatedCTC(data.data?.compensationPayroll?.ctc || 0);
+              // Handle previous rejections
               if (data.previous_rejections && Array.isArray(data.previous_rejections) && data.previous_rejections.length > 0) {
                   const newStatus = {};
                   const STAGES = ["Personal Information", "Employment Details", "Compensation & Payroll", "Documents", "Emergency Contact"];
@@ -121,6 +134,7 @@ function HROnboarding() {
       setSelectedCandidate(null);
       setReviewData(null);
       setSectionStatusMap({});
+      if (routeId) navigate("/hr/onboarding");
   }
 
   const handleAction = async (id, action) => {
@@ -145,7 +159,8 @@ function HROnboarding() {
                  user_id: id, 
                  action, 
                  comments: reason,
-                 rejected_sections: rejectedSections
+                 rejected_sections: rejectedSections,
+                 ctc: negotiatedCTC
              })
           });
           const data = await res.json();
@@ -185,7 +200,7 @@ function HROnboarding() {
             
             <div className="topbar-right">
                 <div className="search-wrapper" style={{boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'}}>
-                  <FaSearch style={{position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8'}} />
+                  <FaSearch style={{position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8'} } />
                   <input type="text" className="search-input" placeholder="Search candidates..." style={{paddingLeft: '36px'}} />
                 </div>
                 <button className="icon-btn" style={{border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'}}><FaBell /></button>
@@ -491,7 +506,19 @@ function HROnboarding() {
                                        </button>
                                     )}
 
-                                    {isAllApproved && (
+                                     {isAllApproved && (
+                                        <div style={{ marginRight: "12px", display: "flex", alignItems: "center", gap: "12px", background: "#f8fafc", padding: "8px 16px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                                            <label style={{ fontSize: "12px", fontWeight: "700", color: "#64748b", textTransform: "uppercase" }}>Negotiated CTC (Annual):</label>
+                                            <input 
+                                                type="number" 
+                                                value={negotiatedCTC} 
+                                                onChange={(e) => setNegotiatedCTC(e.target.value)}
+                                                style={{ width: "120px", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "6px 10px", fontWeight: "700", color: "#0f172a" }}
+                                            />
+                                        </div>
+                                     )}
+
+                                     {isAllApproved && (
                                         <button className="btn" style={{background: "#0f172a", color: "white", border: "None", padding: "12px 24px", borderRadius: "10px", cursor: "pointer", fontWeight: "600", fontSize: "14px", display: "flex", alignItems: "center", gap: "8px"}} onClick={() => handleAction(selectedCandidate.id, 'approve_all')}>
                                             <FaCheck /> Approve & Onboard
                                         </button>

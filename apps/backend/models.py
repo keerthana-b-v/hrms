@@ -51,12 +51,13 @@ class User(Base):
     email = Column(String(120), nullable=False, unique=True)
     password_hash = Column(String(255), nullable=False)
     job_title_id = Column(Integer, ForeignKey('job_titles.id'), nullable=True)
-    job_title = relationship("JobTitle", backref="users")
+    job_title = relationship("JobTitle", backref="job_title_users")
     
     # role = Column(String(50), nullable=False) # REMOVE
-    roles = relationship('Role', secondary=user_roles, backref='users')
+    roles = relationship('Role', secondary=user_roles, backref='role_users')
     
     department_id = Column(Integer, ForeignKey('departments.id'), nullable=True)
+    department = relationship("Department", backref="department_users")
     is_verified = Column(Boolean, default=False)
     last_otp = Column(String(6), nullable=True)
     otp_created_at = Column(DateTime, nullable=True)
@@ -184,6 +185,7 @@ class EmployeeDocument(Base):
     user = relationship("User", backref="documents")
 
 
+
 class LeaveRequest(Base):
     __tablename__ = 'leave_requests'
 
@@ -197,3 +199,15 @@ class LeaveRequest(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
     user = relationship("User", backref="leave_requests_list")  # Changed backref name to avoid conflict if any
+
+
+class Holiday(Base):
+    __tablename__ = 'holidays'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    date = Column(Date, nullable=False, unique=True)
+    holiday_type = Column(String(50), default='Fixed') # Fixed or Optional
+    description = Column(String(500))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+

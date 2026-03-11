@@ -19,7 +19,8 @@ function HRDashboard() {
     company_email: "",
     department: "",
     job_title: "",
-    temp_password: ""
+    temp_password: "",
+    ctc: ""
   });
   const [departments, setDepartments] = useState([]);
   const [jobTitlesByDept, setJobTitlesByDept] = useState({});
@@ -64,6 +65,37 @@ function HRDashboard() {
     if (selectedDept) fetchJobTitles(selectedDept.id, deptName);
   };
 
+  const handleFormChange = (e) => {
+    const { name, value } = e.target;
+    setQuickForm(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async () => {
+    if (!quickForm.full_name || !quickForm.personal_email || !quickForm.department) {
+      alert("Please fill in required fields (Name, Email, Department)");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch('http://localhost:5000/api/quick-setup', {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(quickForm)
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert("Employee registered successfully!");
+        setShowQuickSetup(false);
+        setQuickForm({ full_name: "", personal_email: "", department: "", job_title: "", temp_password: "", ctc: "" });
+        fetchStats();
+      } else {
+        alert("Error: " + data.message);
+      }
+    } catch (e) { console.error(e); alert("Failed to connect to server"); }
+    finally { setLoading(false); }
+  };
+
   const currentJobTitles = jobTitlesByDept[quickForm.department] || [];
 
   return (
@@ -73,8 +105,8 @@ function HRDashboard() {
       <div className="dashboard-container">
         <Topbar title="Human Resources" subtitle="Overview of workforce and administrative tasks" />
 
-        <section className="stats-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
-          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+        <section className="stats-row">
+          <div className="stat-card">
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Total Workforce</span>
               <FaUsers style={{ color: '#475569' }} />
@@ -83,7 +115,7 @@ function HRDashboard() {
             <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Updated recently</span>
           </div>
 
-          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="stat-card">
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Pending Onboarding</span>
               <FaClock style={{ color: '#475569' }} />
@@ -92,7 +124,7 @@ function HRDashboard() {
             <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Requires attention</span>
           </div>
 
-          <div className="stat-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          <div className="stat-card">
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase' }}>Attendance Today</span>
               <FaUserCheck style={{ color: '#475569' }} />
@@ -102,7 +134,7 @@ function HRDashboard() {
           </div>
         </section>
 
-        <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginTop: '24px' }}>
+        <div className="dashboard-grid">
           <div className="main-card" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Employee Overview</h3>
@@ -146,23 +178,107 @@ function HRDashboard() {
         </div>
 
         {showQuickSetup && (
-          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
-            <div className="modal-body" style={{ background: '#fff', width: '450px', borderRadius: '16px', padding: '32px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
-              <h3 style={{ margin: '0 0 24px' }}>Add New Employee</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <input type="text" placeholder="Full Name" style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                <input type="email" placeholder="Personal Email" style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                <select
-                  value={quickForm.department}
-                  onChange={handleDeptChange}
-                  style={{ padding: '10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}
-                >
-                  <option value="">Select Department</option>
-                  {departments.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
-                </select>
-                <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
-                  <button onClick={() => setShowQuickSetup(false)} style={{ flex: 1, padding: '12px', background: '#f1f5f9', border: 'none', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-                  <button style={{ flex: 1, padding: '12px', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Submit</button>
+          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
+            <div className="modal-body" style={{ background: '#fff', width: '500px', borderRadius: '24px', padding: '40px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
+              <h3 style={{ margin: '0 0 8px', fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>Add New Employee</h3>
+              <p style={{ margin: '0 0 32px', color: '#64748b', fontSize: '0.875rem' }}>Set initial account details and salary for the new joiner.</p>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div>
+                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Full Name *</label>
+                   <input 
+                      name="full_name"
+                      value={quickForm.full_name}
+                      onChange={handleFormChange}
+                      type="text" 
+                      placeholder="e.g. Rahul Sharma" 
+                      style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc' }} 
+                   />
+                </div>
+
+                <div>
+                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Personal Email *</label>
+                   <input 
+                      name="personal_email"
+                      value={quickForm.personal_email}
+                      onChange={handleFormChange}
+                      type="email" 
+                      placeholder="rahul@example.com" 
+                      style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc' }} 
+                   />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Department *</label>
+                        <select
+                          name="department"
+                          value={quickForm.department}
+                          onChange={handleDeptChange}
+                          style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc' }}
+                        >
+                          <option value="">Select Dept</option>
+                          {departments.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Designation</label>
+                        <select
+                          name="job_title"
+                          value={quickForm.job_title}
+                          onChange={handleFormChange}
+                          style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc' }}
+                        >
+                          <option value="">Select Title</option>
+                          {currentJobTitles.map(j => <option key={j.id} value={j.name}>{j.name}</option>)}
+                        </select>
+                    </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Initial Salary (Annual)</label>
+                        <input 
+                            name="ctc"
+                            value={quickForm.ctc}
+                            onChange={handleFormChange}
+                            type="number" 
+                            placeholder="e.g. 1200000" 
+                            style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', fontWeight: 700, color: '#0f172a' }} 
+                        />
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>Temp Password</label>
+                        <input 
+                            name="temp_password"
+                            value={quickForm.temp_password}
+                            onChange={handleFormChange}
+                            type="text" 
+                            placeholder="Leave blank for auto" 
+                            style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc' }} 
+                        />
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '16px', marginTop: '16px' }}>
+                  <button 
+                    onClick={() => setShowQuickSetup(false)} 
+                    style={{ flex: 1, padding: '14px', background: '#f1f5f9', border: 'none', borderRadius: '12px', fontWeight: 600, color: '#475569', cursor: 'pointer', transition: 'all 0.2s' }}
+                    onMouseOver={e => e.currentTarget.style.background = '#e2e8f0'}
+                    onMouseOut={e => e.currentTarget.style.background = '#f1f5f9'}
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    onClick={handleSubmit}
+                    disabled={loading}
+                    style={{ flex: 1, padding: '14px', background: '#0f172a', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }}
+                    onMouseOver={e => e.currentTarget.style.background = '#1e293b'}
+                    onMouseOut={e => e.currentTarget.style.background = '#0f172a'}
+                  >
+                    {loading ? 'Processing...' : 'Register Employee'}
+                  </button>
                 </div>
               </div>
             </div>

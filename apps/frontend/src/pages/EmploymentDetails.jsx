@@ -2,19 +2,31 @@
 
 import { useState, useEffect } from "react"
 
-function EmploymentDetails({ data, onUpdate, managers, loadingManagers }) {
+function EmploymentDetails({ data, onUpdate, departments = [], jobTitles = [], managers = [], loadingData = false, lockedFields = [] }) {
   // Ensure data exists
   const safeData = data || {};
+
+  // Auto-generate employeeId if missing
+  useEffect(() => {
+    if (!safeData.employeeId) {
+      const newId = "EMP-" + Math.random().toString(36).substr(2, 9).toUpperCase();
+      onUpdate({ employeeId: newId });
+    }
+  }, []); 
 
   const handleChange = (e) => {
     const { name, value } = e.target
     onUpdate({ [name]: value })
   }
 
+  const isLocked = (name) => (lockedFields || []).includes(name);
+
   return (
     <div className="form-card">
       <h2>Employment Details</h2>
       <p className="section-description">Please provide your employment information</p>
+
+      {loadingData && <p style={{fontSize: '12px', color: '#64748b', textAlign: 'center'}}>Loading latest company metadata...</p>}
 
       <div className="form-grid">
         <div className="form-group">
@@ -24,59 +36,61 @@ function EmploymentDetails({ data, onUpdate, managers, loadingManagers }) {
         </div>
 
         <div className="form-group">
-          <label htmlFor="department">Department *</label>
+          <label htmlFor="department">Department * {isLocked('department') && <span title="Locked by Admin">🔒</span>}</label>
           <select 
             id="department" 
             name="department" 
             value={safeData.department || ''} 
-            onChange={handleChange}
+            onChange={handleChange} 
             required
+            disabled={isLocked('department')}
+            style={isLocked('department') ? {background: '#f8fafc', color: '#64748b'} : {}}
           >
             <option value="">Select Department</option>
-            <option value="HR">HR</option>
-            <option value="Tech">Tech</option>
-            <option value="Engineering">Engineering</option>
-            <option value="Marketing">Marketing</option>
-            <option value="Finance">Finance</option>
-            <option value="Operations">Operations</option>
+            {departments.map(d => (
+                <option key={d.id} value={d.name}>{d.name}</option>
+            ))}
           </select>
         </div>
 
         <div className="form-group">
-          <label htmlFor="designation">Designation *</label>
-          <input
-            type="text"
-            id="designation"
-            name="designation"
-            value={safeData.designation || ''}
-            onChange={handleChange}
-            placeholder="e.g., Senior Developer"
+          <label htmlFor="designation">Designation * {isLocked('designation') && <span title="Locked by Admin">🔒</span>}</label>
+          <select 
+            id="designation" 
+            name="designation" 
+            value={safeData.designation || ''} 
+            onChange={handleChange} 
             required
-          />
+            disabled={isLocked('designation')}
+            style={isLocked('designation') ? {background: '#f8fafc', color: '#64748b'} : {}}
+          >
+            <option value="">Select Designation</option>
+            {jobTitles.map(jt => (
+                <option key={jt.id} value={jt.name}>{jt.name}</option>
+            ))}
+          </select>
         </div>
 
         <div className="form-group">
-          <label htmlFor="reportingManager">Reporting Manager *</label>
+          <label htmlFor="reportingManager">Reporting Manager * {isLocked('reportingManager') && <span title="Locked by Admin">🔒</span>}</label>
           <select
             id="reportingManager"
             name="reportingManager"
             value={safeData.reportingManager || ''}
             onChange={handleChange}
             required
-            disabled={loadingManagers}
+            disabled={isLocked('reportingManager')}
+            style={isLocked('reportingManager') ? {background: '#f8fafc', color: '#64748b'} : {}}
           >
-            <option value="">{loadingManagers ? "Loading..." : "Select Manager"}</option>
-            <option value="manager1">John Smith</option>
-            <option value="manager2">Sarah Johnson</option>
-            <option value="manager3">Michael Brown</option>
-            {managers && managers.map(m => (
-                 <option key={m.id} value={m.name}>{m.name}</option>
+            <option value="">Select Manager</option>
+            {managers.map(m => (
+                <option key={m.id} value={m.name}>{m.name}</option>
             ))}
           </select>
         </div>
 
         <div className="form-group">
-          <label htmlFor="doj">Date of Joining *</label>
+          <label htmlFor="doj">Date of Joining * {isLocked('doj') && <span title="Locked by Admin">🔒</span>}</label>
           <input 
             type="date" 
             id="doj" 
@@ -84,27 +98,28 @@ function EmploymentDetails({ data, onUpdate, managers, loadingManagers }) {
             value={safeData.doj || ''} 
             onChange={handleChange} 
             required 
+            disabled={isLocked('doj')}
+            style={isLocked('doj') ? {background: '#f8fafc', color: '#64748b'} : {}}
           />
         </div>
 
         <div className="form-group">
-          <label htmlFor="workMode">Work Mode *</label>
-          <select id="workMode" name="workMode" value={safeData.workMode || ''} onChange={handleChange} required>
+          <label htmlFor="workMode">Work Mode</label>
+          <select id="workMode" name="workMode" value={safeData.workMode || ''} onChange={handleChange}>
             <option value="">Select Work Mode</option>
-            <option value="office">Office</option>
+            <option value="office">In-Office</option>
             <option value="remote">Remote</option>
             <option value="hybrid">Hybrid</option>
           </select>
         </div>
 
         <div className="form-group">
-          <label htmlFor="employmentType">Employment Type *</label>
+          <label htmlFor="employmentType">Employment Type</label>
           <select
             id="employmentType"
             name="employmentType"
             value={safeData.employmentType || ''}
             onChange={handleChange}
-            required
           >
             <option value="">Select Type</option>
             <option value="permanent">Permanent</option>
